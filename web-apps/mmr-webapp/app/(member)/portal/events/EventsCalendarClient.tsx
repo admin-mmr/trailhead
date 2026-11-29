@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import Link from 'next/link'
 import { CalendarDays, List, AlertCircle, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useLang } from '@/lib/i18n/context'
 import { formatLongDate } from '@/lib/date'
@@ -105,6 +106,9 @@ export default function EventsCalendarClient() {
       <header className="mb-6">
         <h1 className="text-2xl font-bold text-[#0A2342]">{T('cal.title')}</h1>
         <p className="text-gray-600 text-sm mt-1">{T('cal.subtitle')}</p>
+        <Link href="/portal/marathons" className="inline-block text-sm text-brand-orange font-medium hover:underline mt-2">
+          {lang === 'zh' ? '计划跑全马？查看波士顿资格赛与周边马拉松 →' : 'Planning a marathon? Boston qualifiers near NYC →'}
+        </Link>
       </header>
 
       <div className="flex items-center gap-2 mb-5">

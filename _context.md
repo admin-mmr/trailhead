@@ -1,3 +1,8 @@
+### 11-29 UTC — NYRR upcoming-race discovery rebuilt on public Haku event pages
+Changed: events/search only lists races after results post; the Haku widget 500s since nyrr.org's Astro rebuild (~Aug) and www.nyrr.org is Queue-it-gated, so the calendar had 0 future races. NEW `mmr-admin/nyrr_haku_upcoming.py` probes `events.nyrr.org/<slug>` (schema.org Event JSON-LD; slugs derived from our race history + reconcile notes + `SEED_SLUGS`/`NYRR_HAKU_EXTRA_SLUGS`), wired into weekly `run_discovery` + `POST /api/discover-upcoming`. Discovery now adopts a matching slug row instead of duplicating it; reconcile merges slug duplicates (moves RSVPs, refuses if runners) and runs BEFORE finisher loading.
+Status: pytest 1628 passed; live dry run finds 8 races Dec 5 → May 15 (Corbitt, Frosty, Midnight Run, Kleinerman, Al Gordon, Wash Hts, NYC Half, Brooklyn Half). Not committed/deployed; prod not written. Also NEW member page `/portal/marathons` (Boston-qualifier standards + 8 tri-state marathons, data in `lib/marathons.ts`, re-verify each fall), linked from sidebar + Race Calendar.
+Next: deploy mmr-admin, then run "Discover upcoming" once (or wait for Mon 06:00 UTC); Fred Lebow Half + BK 5K Haku slugs unknown — add via `slugs` body when found.
+
 ### 10-26 UTC — mmr-admin: admin role required on every non-public route
 Changed: Any member with a portal `password_hash` could sign in at admin.mmrunners.org (`/auth/password` → role `'none'`) and, since most routes were `@login_required`-only, read every member's PII via `/api/district/*` + CSV exports and the Data Browser (`/api/tables/members`, incl. `password_hash`), or repoint the DB (`/api/connection/set`). Added `@require_role('admin')` to all 53 such routes (only `/api/me` stays login-only); `/` now shows a "No admin access" page (403) for role `'none'`. `test_auth_matrix.py` now enforces admin-by-default via `LOGIN_ONLY_ROUTES`.
 Status: `pytest mmr-admin/tests` green (1609 passed). Not deployed.
@@ -7,8 +12,3 @@ Next: consider `super_admin` for `/api/connection/set`; escape `error` in `rende
 Changed: Site failed with a TLS cert-name mismatch (DNS CNAME intact, but `mmr-webapp` had `customDomains: []`, no delete in the 90-day activity log). Re-bound via `az staticwebapp hostname set` → Ready 15:15 UTC, cert CN=my.mmrunners.org. SWA app settings `NEXTAUTH_URL` + `NEXT_PUBLIC_APP_URL` → `https://my.mmrunners.org`; deploy workflow's build-time `NEXTAUTH_URL` changed to match (it is inlined at build, so the app setting alone did nothing). OAuth redirect URIs for Google + Entra added by user.
 Status: domain + HTTPS verified 200; auth URLs switch on the next deploy of this commit.
 Next: after deploy, confirm `/api/auth/providers` shows my.mmrunners.org callbacks + test a Google login. Rotate the MySQL password (exposed in plain text in SWA `DATABASE_URL`). Weekly renewal-reminders run failed 09-29 (likely missing `JOB_SECRET`).
-
-### 09-23 UTC — Static HTML playground at /playground
-Changed: NEW `web-apps/mmr-webapp/public/playground/` for standalone HTML pages served as-is (first page: `capstone-project-atlas.html`) + an `index.html` list; one `rewrites()` entry in `next.config.mjs` maps bare `/playground` to it. Public by default (unmatched prefix in `lib/access.ts`), all pages `noindex`.
-Status: verified on local dev — `/playground`, `/playground/index.html` and the page all 200 and render.
-Next: add a page = drop the `.html` in the folder + one `<li>` in `index.html`. `www.mmrunners.org` does not serve this app; use `orange-tree-0d70d110f.4.azurestaticapps.net`.
