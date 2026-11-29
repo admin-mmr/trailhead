@@ -49,11 +49,15 @@ class TestDiscoveryEndpoints:
         assert j.get('ok') is True
 
     def test_discover_upcoming_delegates_to_scraper(self, client, mock_query):
-        with patch('api_events_discovery.discover_upcoming_events',
-                   return_value={'ok': True, 'inserted': 0, 'skipped': 0}):
+        with patch('nyrr_haku_upcoming.discover_haku_upcoming',
+                   return_value={'ok': True, 'inserted': 0, 'found': 0}):
             r = client.post('/api/discover-upcoming', json={})
         j = _no500(r)
         assert j.get('ok') is True
+
+    def test_discover_upcoming_rejects_non_list_slugs(self, client, mock_query):
+        r = client.post('/api/discover-upcoming', json={'slugs': 'nyrr-frosty-5k'})
+        assert r.status_code == 400
 
     def test_reconcile_slugs_delegates_to_worker(self, client, mock_query):
         with patch('sync_worker_reconcile.reconcile_slug_event_codes',

@@ -200,10 +200,10 @@ window.useNyrrEventsController = function useNyrrEventsController() {
     } catch (e) { setToast('Discovery error: ' + e.message); }
   };
   const discoverUpcoming = async () => {
-    setToast('Fetching upcoming events from NYRR...');
+    setToast('Checking NYRR race pages for upcoming races (~1-2 min)...');
     try {
       const r = await api('/api/discover-upcoming', { method: 'POST' });
-      if (r.ok) { setToast(`Found ${r.api_total} upcoming events, ${r.new_inserted} new inserted.`); load(); loadStats(); loadYears(); }
+      if (r.ok) { setToast(`Checked ${r.probed} NYRR race pages: ${r.found} upcoming, ${r.inserted} new, ${r.updated} rolled to next edition.`); load(); loadStats(); loadYears(); }
       else setToast(r.error || 'Failed to fetch upcoming events');
     } catch (e) { setToast('Discovery error: ' + e.message); }
   };

@@ -86,6 +86,35 @@ def _derive_updates(ev: NyrrEvent, slug: str, row: Dict[str, Any]) -> Dict[str, 
     }
 
 
+def merge_slug_duplicate(slug_id: int, canonical_id: int, slug: str) -> bool:
+    """Fold a slug-coded duplicate into the row that already holds the
+    canonical code: move its RSVPs (a member's existing RSVP on the canonical
+    row wins), remember the slug in the canonical row's notes so Haku discovery
+    can find next year's edition, then delete the slug row.
+
+    Refuses (returns False) when the slug row has nyrr_event_runners rows —
+    those need a human, since the CASCADE would delete them.
+    """
+    if query("SELECT 1 FROM nyrr_event_runners WHERE nyrr_event_id = %s LIMIT 1",
+             [slug_id]):
+        return False
+    execute(
+        """
+        INSERT IGNORE INTO nyrr_event_rsvps
+            (nyrr_event_id, MemberID, intent, note, created_at, updated_at)
+        SELECT %s, MemberID, intent, note, created_at, updated_at
+          FROM nyrr_event_rsvps WHERE nyrr_event_id = %s
+        """,
+        [canonical_id, slug_id],
+    )
+    execute(
+        "UPDATE nyrr_events SET notes = CONCAT(IFNULL(notes,''), %s) WHERE id = %s",
+        [f" [reconciled: slug\u2192canonical {slug}]", canonical_id],
+    )
+    execute("DELETE FROM nyrr_events WHERE id = %s", [slug_id])
+    return True
+
+
 def reconcile_one(
     client: NyrrApiClient,
     row: Dict[str, Any],
@@ -150,10 +179,13 @@ def reconcile_one(
         [canonical, event_id],
     )
     if clash:
-        result['status']  = 'failed'
+        merged = merge_slug_duplicate(event_id, clash[0]['id'], slug)
+        result['status']  = 'resolved' if merged else 'failed'
         result['message'] = (
+            f"slug row id={event_id} merged into canonical {canonical!r} "
+            f"(id={clash[0]['id']})" if merged else
             f"canonical {canonical!r} already exists on id={clash[0]['id']}; "
-            f"slug row id={event_id} is a duplicate — needs manual merge"
+            f"slug row id={event_id} has runner rows — needs manual merge"
         )
         logger.warning(f"  [reconcile] {result['message']}")
         return result
