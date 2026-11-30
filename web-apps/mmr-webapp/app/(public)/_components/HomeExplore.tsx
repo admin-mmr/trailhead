@@ -42,6 +42,12 @@ const TILES: Tile[] = [
     image: '/images/mmr-flag.jpg',
   },
   {
+    href: '/strength-training',
+    label: bi('Strength training', '力量训练'),
+    image: null,
+    wanted: 'members doing split squats',
+  },
+  {
     href: '/donate',
     label: bi('Support the club', '支持跑团'),
     image: null,
@@ -62,11 +68,13 @@ export default function HomeExplore() {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          {TILES.map(tile => (
+          {TILES.map((tile, i) => (
             <Link
               key={tile.href}
               href={tile.href}
-              className="group relative aspect-[16/10] overflow-hidden rounded-[22px] border border-lantern-line"
+              className={`group relative overflow-hidden rounded-[22px] border border-lantern-line ${
+                i === 0 ? 'aspect-[16/10] sm:col-span-2 sm:aspect-[32/10]' : 'aspect-[16/10]'
+              }`}
 
             >
               {tile.image ? (
@@ -74,7 +82,7 @@ export default function HomeExplore() {
                   src={tile.image}
                   alt=""
                   fill
-                  sizes="(max-width: 640px) 100vw, 50vw"
+                  sizes={i === 0 ? '100vw' : '(max-width: 640px) 100vw, 50vw'}
                   className="object-cover transition-transform duration-500 group-hover:scale-105"
                 />
               ) : (
