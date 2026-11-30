@@ -1,14 +1,14 @@
 'use client'
 
 import { useState } from 'react'
-import { Search, Loader2, Link2 } from 'lucide-react'
+import { Search, Loader2 } from 'lucide-react'
 import { useLang } from '@/lib/i18n/context'
-import { formatLongDate } from '@/lib/date'
 import type { MemberResult } from '@/lib/db/nyrr-results'
+import CandidateList from './CandidateList'
 
 /**
- * Self-service NYRR result linking: collect the two fields the matcher needs,
- * then have the member confirm which candidate rows are actually theirs.
+ * Self-service NYRR result linking across ALL races: collect the two fields the
+ * matcher needs, then have the member confirm which candidate rows are theirs.
  *
  * Nothing is linked without an explicit tick. A wrong link poisons
  * NYRRRunnerName, which then makes the admin's Tier-1 matcher confidently
@@ -24,14 +24,12 @@ export default function NyrrLinkForm({
   initialYear: number | null
   onLinked: () => void
 }) {
-  const { lang, T } = useLang()
-  const locale = lang === 'zh' ? 'zh-CN' : 'en-US'
+  const { T } = useLang()
 
   const [name, setName] = useState(initialName ?? '')
   const [year, setYear] = useState(initialYear != null ? String(initialYear) : '')
   const [candidates, setCandidates] = useState<MemberResult[] | null>(null)
-  const [picked, setPicked] = useState<Set<number>>(new Set())
-  const [busy, setBusy] = useState<'search' | 'confirm' | null>(null)
+  const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const yearNum = Number(year)
@@ -40,7 +38,7 @@ export default function NyrrLinkForm({
   async function search(e: React.FormEvent) {
     e.preventDefault()
     if (!canSearch) { setError(T('link.invalid')); return }
-    setBusy('search')
+    setBusy(true)
     setError(null)
     try {
       const res = await fetch('/api/members/me/nyrr-link', {
@@ -51,43 +49,13 @@ export default function NyrrLinkForm({
       const json = await res.json()
       if (!res.ok || !json?.ok) throw new Error(json?.error ?? `HTTP ${res.status}`)
       setCandidates(json.data.candidates as MemberResult[])
-      setPicked(new Set())
     } catch (err) {
       console.error('[nyrr-link] search failed:', err)
       setError(T('link.failed'))
     } finally {
-      setBusy(null)
+      setBusy(false)
     }
   }
-
-  async function confirm() {
-    if (!picked.size) return
-    setBusy('confirm')
-    setError(null)
-    try {
-      const res = await fetch('/api/members/me/nyrr-link/confirm', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ runnerIds: Array.from(picked) }),
-      })
-      const json = await res.json()
-      if (!res.ok || !json?.ok) throw new Error(json?.error ?? `HTTP ${res.status}`)
-      onLinked()
-    } catch (err) {
-      console.error('[nyrr-link] confirm failed:', err)
-      setError(T('link.confirmFailed'))
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  const toggle = (id: number) =>
-    setPicked(prev => {
-      const next = new Set(prev)
-      if (next.has(id)) next.delete(id)
-      else next.add(id)
-      return next
-    })
 
   return (
     <div className="space-y-6">
@@ -128,11 +96,11 @@ export default function NyrrLinkForm({
           <p className="text-xs text-gray-400 mt-1">{T('link.yearHint')}</p>
         </div>
 
-        <button type="submit" disabled={busy !== null} className="btn-primary flex items-center gap-2">
-          {busy === 'search'
+        <button type="submit" disabled={busy} className="btn-primary flex items-center gap-2">
+          {busy
             ? <Loader2 className="h-4 w-4 animate-spin" />
             : <Search className="h-4 w-4" />}
-          {busy === 'search' ? T('link.searching') : T('link.search')}
+          {busy ? T('link.searching') : T('link.search')}
         </button>
 
         {error && <p className="text-sm text-red-600">{error}</p>}
@@ -146,58 +114,12 @@ export default function NyrrLinkForm({
       )}
 
       {candidates && candidates.length > 0 && (
-        <div className="card p-6">
-          <h3 className="font-bold text-gray-900">{T('link.candidates')}</h3>
-          <p className="text-sm text-gray-500 mt-1 mb-2">{T('link.candidatesHint')}</p>
-
-          <div className="flex gap-3 mb-3 text-xs">
-            <button type="button" onClick={() => setPicked(new Set(candidates.map(c => c.id)))}
-                    className="text-brand-navy hover:underline">
-              {T('link.selectAll')}
-            </button>
-            <button type="button" onClick={() => setPicked(new Set())}
-                    className="text-gray-500 hover:underline">
-              {T('link.clearAll')}
-            </button>
-          </div>
-
-          <ul className="space-y-2 max-h-96 overflow-y-auto">
-            {candidates.map(c => (
-              <li key={c.id}>
-                <label className="flex items-start gap-3 p-3 rounded-xl border border-gray-100 hover:border-brand-navy/30 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={picked.has(c.id)}
-                    onChange={() => toggle(c.id)}
-                    className="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand-navy focus:ring-brand-navy"
-                  />
-                  <span className="min-w-0">
-                    <span className="block text-sm font-medium text-gray-900">{c.eventName}</span>
-                    <span className="block text-xs text-gray-500 mt-0.5">
-                      {formatLongDate(c.eventDate, locale)}
-                      {c.distance && ` · ${c.distance}`}
-                      {c.finishTime && ` · ${c.finishTime}`}
-                      {c.age != null && c.age > 0 && ` · ${T('link.age')} ${c.age}`}
-                      {c.bibNumber && ` · #${c.bibNumber}`}
-                    </span>
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
-
-          <button
-            type="button"
-            onClick={confirm}
-            disabled={busy !== null || picked.size === 0}
-            className="btn-primary flex items-center gap-2 mt-4 disabled:opacity-50"
-          >
-            {busy === 'confirm'
-              ? <Loader2 className="h-4 w-4 animate-spin" />
-              : <Link2 className="h-4 w-4" />}
-            {busy === 'confirm' ? T('link.confirming') : `${T('link.confirm')} (${picked.size})`}
-          </button>
-        </div>
+        <CandidateList
+          candidates={candidates}
+          title={T('link.candidates')}
+          hint={T('link.candidatesHint')}
+          onLinked={onLinked}
+        />
       )}
     </div>
   )
