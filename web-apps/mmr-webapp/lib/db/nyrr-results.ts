@@ -38,7 +38,7 @@ export interface MemberResult {
   matchMethod: string | null
 }
 
-interface ResultRow extends RowDataPacket {
+export interface ResultRow extends RowDataPacket {
   id: number
   event_id: number
   event_name: string
@@ -55,7 +55,7 @@ interface ResultRow extends RowDataPacket {
   match_method: string | null
 }
 
-const RESULT_COLUMNS = `
+export const RESULT_COLUMNS = `
   ner.id,
   ne.id                                        AS event_id,
   ne.event_name,
@@ -71,7 +71,7 @@ const RESULT_COLUMNS = `
   ner.age,
   ner.match_method`
 
-function toResult(row: ResultRow): MemberResult {
+export function toResult(row: ResultRow): MemberResult {
   return {
     id: row.id,
     eventId: row.event_id,
@@ -235,7 +235,7 @@ export async function confirmRunnerLinks(
  * Keep nyrr_events.mmr_matched_count in step, the way the admin automatch does —
  * otherwise the admin dashboards drift every time a member links themselves.
  */
-async function refreshMatchedCounts(eventIds: number[]): Promise<void> {
+export async function refreshMatchedCounts(eventIds: number[]): Promise<void> {
   if (!eventIds.length) return
   const placeholders = eventIds.map(() => '?').join(', ')
   await db.execute(
