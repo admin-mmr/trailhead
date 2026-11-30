@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
-import { Trophy, ArrowRight, AlertCircle, Clock, Upload, Camera, CalendarDays, ExternalLink } from 'lucide-react'
+import { Trophy, ArrowRight, AlertCircle, Clock, Upload, Camera, CalendarDays, ExternalLink, Dumbbell } from 'lucide-react'
 import { useLang } from '@/lib/i18n/context'
 import { formatLocaleDate, daysUntilExpiryNY } from '@/lib/date'
 import type { Member } from '@/types'
@@ -235,6 +235,21 @@ export default function DashboardClient({ member, payments, galleryUrl }: Props)
             </p>
             <p className="text-gray-500 text-sm">
               {lang === 'zh' ? '查看成绩图表' : 'Charts & personal bests'}
+            </p>
+          </div>
+          <ArrowRight className="h-4 w-4 text-gray-400 ml-auto" />
+        </Link>
+
+        <Link href="/strength-training" className="card p-5 flex items-center gap-4 hover:border-brand-orange/30 border-2 border-transparent transition-colors">
+          <div className="w-12 h-12 bg-brand-navy/10 rounded-xl flex items-center justify-center">
+            <Dumbbell className="h-6 w-6 text-brand-navy" />
+          </div>
+          <div>
+            <p className="font-semibold text-gray-900">
+              {lang === 'zh' ? '力量训练' : 'Strength Training'}
+            </p>
+            <p className="text-gray-500 text-sm">
+              {lang === 'zh' ? '跑者单腿臀腿训练' : 'Single-leg routine for runners'}
             </p>
           </div>
           <ArrowRight className="h-4 w-4 text-gray-400 ml-auto" />
