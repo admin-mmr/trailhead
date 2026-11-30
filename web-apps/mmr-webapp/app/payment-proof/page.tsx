@@ -76,7 +76,7 @@ function PaymentProofContent() {
         <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
           <CheckCircle className="w-9 h-9 text-green-500" />
         </div>
-        <h2 className="text-2xl font-bold text-[#0A2342] mb-2">Screenshot Uploaded!</h2>
+        <h2 className="text-2xl font-bold text-lantern-ink mb-2">Screenshot Uploaded!</h2>
         <p className="text-gray-600 mb-2">
           We&apos;ll review your payment and activate your membership within 1–2 business days.
         </p>
@@ -85,7 +85,7 @@ function PaymentProofContent() {
         </p>
         <Link
           href="/membership/inactive"
-          className="inline-block bg-[#0A2342] text-white px-8 py-3 rounded-xl font-semibold hover:bg-[#0d2d55] transition-colors"
+          className="inline-block bg-brand-crimson text-white px-8 py-3 rounded-xl font-semibold hover:bg-brand-crimson-dark transition-colors"
         >
           Back to Membership Status
         </Link>
@@ -112,7 +112,7 @@ function PaymentProofContent() {
         Back to Membership Status
       </Link>
 
-      <h1 className="text-2xl font-bold text-[#0A2342] mb-1">Upload Payment Screenshot</h1>
+      <h1 className="text-2xl font-bold text-lantern-ink mb-1">Upload Payment Screenshot</h1>
       <p className="text-gray-400 text-sm mb-1">上传付款截图</p>
       <p className="text-gray-500 text-sm mb-2">
         Please upload your Zelle or Venmo payment confirmation screenshot.
@@ -146,7 +146,7 @@ function PaymentProofContent() {
 
       <form onSubmit={handleSubmit}>
         <div
-          className="border-2 border-dashed border-gray-300 rounded-xl p-10 text-center cursor-pointer hover:border-[#F47B20] transition-colors"
+          className="border-2 border-dashed border-gray-300 rounded-xl p-10 text-center cursor-pointer hover:border-lantern-gold-foil transition-colors"
           onClick={() => fileRef.current?.click()}
           onDragOver={e => e.preventDefault()}
           onDrop={e => {
@@ -157,7 +157,7 @@ function PaymentProofContent() {
         >
           <Upload className="w-12 h-12 text-gray-400 mx-auto mb-3" />
           {proofFile ? (
-            <p className="text-sm font-medium text-[#0A2342]">{proofFile.name}</p>
+            <p className="text-sm font-medium text-lantern-ink">{proofFile.name}</p>
           ) : (
             <>
               <p className="text-sm font-medium text-gray-700">
@@ -178,8 +178,8 @@ function PaymentProofContent() {
         <button
           type="submit"
           disabled={!proofFile || !eventId || submitting}
-          className="mt-6 w-full bg-[#0A2342] text-white py-3 rounded-xl font-semibold
-                     hover:bg-[#0d2d55] transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+          className="mt-6 w-full bg-brand-crimson text-white py-3 rounded-xl font-semibold
+                     hover:bg-brand-crimson-dark transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
         >
           {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
           {submitting ? 'Uploading…' : 'Submit Screenshot / 提交截图'}
@@ -191,7 +191,7 @@ function PaymentProofContent() {
 
 export default function PaymentProofPage() {
   return (
-    <main className="min-h-screen bg-gray-50 py-12">
+    <main className="min-h-screen bg-gradient-to-b from-lantern-blush to-lantern-blush-2 py-12">
       <div className="max-w-lg mx-auto px-4">
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8">
           <Suspense fallback={

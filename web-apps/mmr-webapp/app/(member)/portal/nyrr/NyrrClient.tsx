@@ -143,9 +143,9 @@ export default function NyrrClient({ results }: { results: NyrrResult[] }) {
                   <Line
                     type="monotone"
                     dataKey="seconds"
-                    stroke="#1F497D"
+                    stroke="#8C0E20"
                     strokeWidth={2.5}
-                    dot={{ fill: '#E86033', r: 4, strokeWidth: 0 }}
+                    dot={{ fill: '#D4A843', r: 4, strokeWidth: 0 }}
                     activeDot={{ r: 6 }}
                   />
                 </LineChart>
@@ -175,7 +175,7 @@ export default function NyrrClient({ results }: { results: NyrrResult[] }) {
                     contentStyle={CUSTOM_TOOLTIP_STYLE}
                     formatter={(v: any) => [secToTime(v), lang === 'zh' ? '最佳时间' : 'Best Time']}
                   />
-                  <Bar dataKey="seconds" fill="#E86033" radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="seconds" fill="#D4A843" radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>

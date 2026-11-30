@@ -95,7 +95,7 @@ export default function DashboardClient({ member, payments, galleryUrl }: Props)
               ) : (
                 <Link
                   href={`/portal/payment-proof?eventId=${evt.event_id}`}
-                  className="flex items-center gap-1.5 text-xs bg-[#0A2342] text-white px-3 py-2 rounded-xl hover:bg-[#0d2d55] transition-colors whitespace-nowrap">
+                  className="flex items-center gap-1.5 text-xs bg-brand-crimson text-white px-3 py-2 rounded-xl hover:bg-brand-crimson-dark transition-colors whitespace-nowrap">
                   <Upload className="w-3.5 h-3.5" />
                   {lang === 'zh' ? '上传截图' : 'Upload proof'}
                 </Link>
