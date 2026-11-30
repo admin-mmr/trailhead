@@ -84,10 +84,10 @@ initComponent('Dashboard', ({ onSelectEvent, onGoSettings }) => {
   };
 
   const discoverUpcoming = async () => {
-    setToast('Fetching upcoming events from NYRR...');
+    setToast('Checking NYRR race pages for upcoming races (~1-2 min)...');
     const r = await api('/api/discover-upcoming', { method: 'POST' });
     if (r.ok) {
-      setToast(`Found ${r.api_total} upcoming events, ${r.new_inserted} new inserted.`);
+      setToast(`Checked ${r.probed} NYRR race pages: ${r.found} upcoming, ${r.inserted} new, ${r.updated} rolled to next edition.`);
       loadEvents();
       loadStats();
       loadYears();
