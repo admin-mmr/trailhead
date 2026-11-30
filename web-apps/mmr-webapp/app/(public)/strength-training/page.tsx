@@ -5,7 +5,7 @@
 // (public, no auth; bilingual via the site language toggle)
 // ============================================================
 
-import { PlayCircle, Dumbbell, TrendingUp, Repeat } from 'lucide-react'
+import { Dumbbell, TrendingUp, Repeat } from 'lucide-react'
 import { useLang } from '@/lib/i18n/context'
 import type { Lang } from '@/lib/i18n/translations'
 import { bi, say } from '../_components/copy'
@@ -13,29 +13,9 @@ import {
   INTRO,
   CORE_EXERCISES,
   OPTIONAL_EXERCISES,
-  videoStart,
   type Exercise,
 } from './exercises'
-
-function VideoLink({ url, lang }: { url: string; lang: Lang }) {
-  const start = videoStart(url)
-  return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex items-center gap-1.5 rounded-full bg-brand-crimson px-3.5 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-brand-crimson-dark"
-    >
-      <PlayCircle className="h-4 w-4" aria-hidden="true" />
-      {say(lang, bi('Watch demo', '观看示范'))}
-      {start && (
-        <span className="font-normal opacity-80">
-          {say(lang, bi(`from ${start}`, `从 ${start} 开始`))}
-        </span>
-      )}
-    </a>
-  )
-}
+import YouTubeEmbed from './YouTubeEmbed'
 
 function Detail({ icon: Icon, label, text }: { icon: typeof Dumbbell; label: string; text: string }) {
   return (
@@ -86,7 +66,7 @@ function ExerciseCard({ ex, index, lang }: { ex: Exercise; index?: number; lang:
 
           {ex.video && (
             <div className="mt-4">
-              <VideoLink url={ex.video} lang={lang} />
+              <YouTubeEmbed url={ex.video} title={ex.name[lang]} lang={lang} />
             </div>
           )}
         </div>
