@@ -27,12 +27,12 @@ const FAQS: FAQItem[] = [
           <li>
             <strong>Google or Microsoft login</strong> — Click &ldquo;Continue with Google&rdquo; or
             &ldquo;Continue with Microsoft&rdquo; on the{' '}
-            <a href="/login" className="text-[#1F497D] underline">login page</a>. Use the
+            <a href="/login" className="text-brand-crimson-dark underline">login page</a>. Use the
             same email address you gave us when you joined.
           </li>
           <li>
             <strong>Email + password</strong> — If you prefer a password, visit{' '}
-            <a href="/auth/setup-password" className="text-[#1F497D] underline">
+            <a href="/auth/setup-password" className="text-brand-crimson-dark underline">
               Set up your portal password
             </a>{' '}
             to receive a one-time link by email.
@@ -49,12 +49,12 @@ const FAQS: FAQItem[] = [
         <ol className="list-decimal list-inside space-y-2 ml-2">
           <li>
             <strong>Google 或 Microsoft 登录</strong> — 在
-            <a href="/login" className="text-[#1F497D] underline ml-1">登录页</a>
+            <a href="/login" className="text-brand-crimson-dark underline ml-1">登录页</a>
             点击&ldquo;使用 Google 登录&rdquo;或&ldquo;使用 Microsoft 登录&rdquo;，使用您加入时填写的邮箱地址。
           </li>
           <li>
             <strong>邮箱 + 密码</strong> — 访问{' '}
-            <a href="/auth/setup-password" className="text-[#1F497D] underline">
+            <a href="/auth/setup-password" className="text-brand-crimson-dark underline">
               首次设置密码
             </a>{' '}
             页面，我们将发送一次性设置链接到您的邮箱。
@@ -74,7 +74,7 @@ const FAQS: FAQItem[] = [
         </p>
         <p>
           Go to{' '}
-          <a href="/auth/setup-password" className="text-[#1F497D] underline font-medium">
+          <a href="/auth/setup-password" className="text-brand-crimson-dark underline font-medium">
             Set up your portal password →
           </a>
         </p>
@@ -94,7 +94,7 @@ const FAQS: FAQItem[] = [
         </p>
         <p>
           请前往{' '}
-          <a href="/auth/setup-password" className="text-[#1F497D] underline font-medium">
+          <a href="/auth/setup-password" className="text-brand-crimson-dark underline font-medium">
             首次设置密码 →
           </a>
         </p>
@@ -111,7 +111,7 @@ const FAQS: FAQItem[] = [
       <div className="space-y-2 text-sm text-gray-700">
         <p>
           Visit the{' '}
-          <a href="/auth/forgot-password" className="text-[#1F497D] underline">
+          <a href="/auth/forgot-password" className="text-brand-crimson-dark underline">
             Forgot Password
           </a>{' '}
           page, enter your email, and we&apos;ll send you a reset link.
@@ -120,7 +120,7 @@ const FAQS: FAQItem[] = [
           <strong>Didn&apos;t receive the email?</strong> Check your spam / junk folder first.
           Some email providers (especially corporate or custom domains) may filter our
           messages. If you still don&apos;t see it after a few minutes, contact{' '}
-          <a href="mailto:web@mmrunners.org" className="text-[#1F497D] underline">
+          <a href="mailto:web@mmrunners.org" className="text-brand-crimson-dark underline">
             web@mmrunners.org
           </a>{' '}
           and we&apos;ll help you get in.
@@ -134,14 +134,14 @@ const FAQS: FAQItem[] = [
       <div className="space-y-2 text-sm text-gray-700">
         <p>
           访问{' '}
-          <a href="/auth/forgot-password" className="text-[#1F497D] underline">
+          <a href="/auth/forgot-password" className="text-brand-crimson-dark underline">
             忘记密码
           </a>{' '}
           页面，输入您的邮箱，我们将发送重置链接。
         </p>
         <p>
           <strong>没有收到邮件？</strong> 请先检查垃圾邮件文件夹。若几分钟后仍未收到，请联系{' '}
-          <a href="mailto:web@mmrunners.org" className="text-[#1F497D] underline">
+          <a href="mailto:web@mmrunners.org" className="text-brand-crimson-dark underline">
             web@mmrunners.org
           </a>
           ，我们将协助您登录。
@@ -162,13 +162,13 @@ const FAQS: FAQItem[] = [
         <p>
           <strong>Inactive</strong> means your membership has lapsed or hasn&apos;t been
           activated yet. You can{' '}
-          <a href="/join" className="text-[#1F497D] underline">renew or join here →</a>
+          <a href="/join" className="text-brand-crimson-dark underline">renew or join here →</a>
         </p>
         <p>
           If you believe your status is wrong (e.g. you paid but are still seeing Inactive),
           use the <strong>&ldquo;I already renewed — check my status&rdquo;</strong> button on the
           membership status page, or contact{' '}
-          <a href="mailto:admin@mmrunners.org" className="text-[#1F497D] underline">
+          <a href="mailto:admin@mmrunners.org" className="text-brand-crimson-dark underline">
             admin@mmrunners.org
           </a>.
         </p>
@@ -181,11 +181,11 @@ const FAQS: FAQItem[] = [
         </p>
         <p>
           <strong>未激活</strong>：您的会员资格尚未激活或已到期。请前往
-          <a href="/join" className="text-[#1F497D] underline ml-1">续费或加入 →</a>
+          <a href="/join" className="text-brand-crimson-dark underline ml-1">续费或加入 →</a>
         </p>
         <p>
           如果您认为状态有误（如已付款但仍显示未激活），请点击会员状态页的&ldquo;我已续费，查询状态&rdquo;按钮，或联系{' '}
-          <a href="mailto:admin@mmrunners.org" className="text-[#1F497D] underline">
+          <a href="mailto:admin@mmrunners.org" className="text-brand-crimson-dark underline">
             admin@mmrunners.org
           </a>。
         </p>
@@ -207,7 +207,7 @@ const FAQS: FAQItem[] = [
         </ol>
         <p>
           Still stuck? Email{' '}
-          <a href="mailto:web@mmrunners.org" className="text-[#1F497D] underline">
+          <a href="mailto:web@mmrunners.org" className="text-brand-crimson-dark underline">
             web@mmrunners.org
           </a>{' '}
           with your member email and we&apos;ll sort it out.
@@ -224,7 +224,7 @@ const FAQS: FAQItem[] = [
         </ol>
         <p>
           如问题持续，请发送邮件至{' '}
-          <a href="mailto:web@mmrunners.org" className="text-[#1F497D] underline">
+          <a href="mailto:web@mmrunners.org" className="text-brand-crimson-dark underline">
             web@mmrunners.org
           </a>
           ，附上您的会员邮箱，我们将为您处理。
@@ -238,7 +238,7 @@ const FAQS: FAQItem[] = [
     a: (
       <div className="space-y-2 text-sm text-gray-700">
         <p>
-          Go to the <a href="/join" className="text-[#1F497D] underline font-medium">Join / Renew page →</a>
+          Go to the <a href="/join" className="text-brand-crimson-dark underline font-medium">Join / Renew page →</a>
         </p>
         <p>
           If you&apos;re already logged in, your information will be pre-filled. Select your plan,
@@ -253,7 +253,7 @@ const FAQS: FAQItem[] = [
     aZh: (
       <div className="space-y-2 text-sm text-gray-700">
         <p>
-          前往 <a href="/join" className="text-[#1F497D] underline font-medium">加入/续费页面 →</a>
+          前往 <a href="/join" className="text-brand-crimson-dark underline font-medium">加入/续费页面 →</a>
         </p>
         <p>
           已登录会员的信息会自动填充。选择套餐后通过 Zelle 或 Venmo 付款，提交付款信息，我们将在 1–2 个工作日内完成审核。
@@ -268,13 +268,13 @@ const FAQS: FAQItem[] = [
       <div className="space-y-2 text-sm text-gray-700">
         <p>
           Log in and go to <strong>Portal → Profile</strong> (
-          <a href="/portal/profile" className="text-[#1F497D] underline">/portal/profile</a>
+          <a href="/portal/profile" className="text-brand-crimson-dark underline">/portal/profile</a>
           ). You can update your name, phone, WeChat ID, borough, year of birth, and NYRR
           Runner Name there.
         </p>
         <p>
           Your NYRR Runner Name must match exactly what appears on{' '}
-          <a href="https://www.nyrr.org" className="text-[#1F497D] underline" target="_blank" rel="noopener noreferrer">
+          <a href="https://www.nyrr.org" className="text-brand-crimson-dark underline" target="_blank" rel="noopener noreferrer">
             nyrr.org
           </a>{' '}
           for automatic race-result syncing to work.
@@ -285,12 +285,12 @@ const FAQS: FAQItem[] = [
       <div className="space-y-2 text-sm text-gray-700">
         <p>
           登录后前往 <strong>会员中心 → 个人信息</strong>（
-          <a href="/portal/profile" className="text-[#1F497D] underline">/portal/profile</a>
+          <a href="/portal/profile" className="text-brand-crimson-dark underline">/portal/profile</a>
           ），可更新姓名、电话、微信号、地区、出生年份和 NYRR 跑者姓名。
         </p>
         <p>
           NYRR 跑者姓名必须与{' '}
-          <a href="https://www.nyrr.org" className="text-[#1F497D] underline" target="_blank" rel="noopener noreferrer">
+          <a href="https://www.nyrr.org" className="text-brand-crimson-dark underline" target="_blank" rel="noopener noreferrer">
             nyrr.org
           </a>{' '}
           上的完全一致，才能自动同步比赛成绩。
@@ -306,7 +306,7 @@ const FAQS: FAQItem[] = [
         <p>Race results sync automatically from NYRR using your NYRR Runner Name.</p>
         <p>
           Make sure your <strong>NYRR Runner Name</strong> in your profile (
-          <a href="/portal/profile" className="text-[#1F497D] underline">/portal/profile</a>
+          <a href="/portal/profile" className="text-brand-crimson-dark underline">/portal/profile</a>
           ) matches your name on NYRR.org exactly — including capitalization and any hyphens.
         </p>
         <p>
@@ -320,7 +320,7 @@ const FAQS: FAQItem[] = [
         <p>比赛成绩通过 NYRR 跑者姓名自动同步。</p>
         <p>
           请确认您在
-          <a href="/portal/profile" className="text-[#1F497D] underline mx-1">/portal/profile</a>
+          <a href="/portal/profile" className="text-brand-crimson-dark underline mx-1">/portal/profile</a>
           中填写的 NYRR 跑者姓名与 nyrr.org 上完全一致（包括大小写和连字符）。
         </p>
         <p>
@@ -336,13 +336,13 @@ const FAQS: FAQItem[] = [
       <div className="space-y-2 text-sm text-gray-700">
         <p>
           For <strong>portal / website issues</strong>:{' '}
-          <a href="mailto:web@mmrunners.org" className="text-[#1F497D] underline font-medium">
+          <a href="mailto:web@mmrunners.org" className="text-brand-crimson-dark underline font-medium">
             web@mmrunners.org
           </a>
         </p>
         <p>
           For <strong>membership, payments, or general inquiries</strong>:{' '}
-          <a href="mailto:admin@mmrunners.org" className="text-[#1F497D] underline font-medium">
+          <a href="mailto:admin@mmrunners.org" className="text-brand-crimson-dark underline font-medium">
             admin@mmrunners.org
           </a>
         </p>
@@ -355,13 +355,13 @@ const FAQS: FAQItem[] = [
       <div className="space-y-2 text-sm text-gray-700">
         <p>
           <strong>会员中心技术问题</strong>：{' '}
-          <a href="mailto:web@mmrunners.org" className="text-[#1F497D] underline font-medium">
+          <a href="mailto:web@mmrunners.org" className="text-brand-crimson-dark underline font-medium">
             web@mmrunners.org
           </a>
         </p>
         <p>
           <strong>会籍、付款及一般咨询</strong>：{' '}
-          <a href="mailto:admin@mmrunners.org" className="text-[#1F497D] underline font-medium">
+          <a href="mailto:admin@mmrunners.org" className="text-brand-crimson-dark underline font-medium">
             admin@mmrunners.org
           </a>
         </p>
@@ -380,7 +380,7 @@ function FAQAccordion({ item, defaultOpen = false }: { item: FAQItem; defaultOpe
         onClick={() => setOpen(o => !o)}
         className="w-full flex items-center justify-between px-5 py-4 text-left bg-white hover:bg-gray-50 transition-colors"
       >
-        <span className="font-semibold text-[#0A2342] text-sm pr-4">
+        <span className="font-semibold text-lantern-ink text-sm pr-4">
           {lang === 'zh' ? item.qZh : item.q}
         </span>
         {open
@@ -400,12 +400,12 @@ export default function FAQPage() {
   const { lang } = useLang()
 
   return (
-    <main className="min-h-screen bg-gray-50 py-14">
+    <main className="min-h-screen bg-gradient-to-b from-lantern-blush to-lantern-blush-2 py-14">
       <div className="max-w-2xl mx-auto px-4">
 
         {/* Header */}
         <div className="text-center mb-10">
-          <h1 className="text-3xl font-bold text-[#0A2342]">
+          <h1 className="text-3xl font-bold text-lantern-ink">
             {lang === 'zh' ? '常见问题' : 'Frequently Asked Questions'}
           </h1>
           <p className="text-gray-500 mt-2 text-sm">
@@ -418,9 +418,9 @@ export default function FAQPage() {
         {/* Quick action links */}
         <div className="mb-8 grid grid-cols-1 sm:grid-cols-3 gap-3">
           {[
-            { href: '/login',                label: lang === 'zh' ? '登录' : 'Log in',                  color: 'bg-[#0A2342] text-white' },
-            { href: '/auth/setup-password',  label: lang === 'zh' ? '首次设置密码' : 'Set up password', color: 'bg-[#E86033] text-white' },
-            { href: '/join',                 label: lang === 'zh' ? '加入 / 续费' : 'Join / Renew',     color: 'bg-white border border-gray-200 text-[#0A2342]' },
+            { href: '/login',                label: lang === 'zh' ? '登录' : 'Log in',                  color: 'bg-brand-crimson text-white' },
+            { href: '/auth/setup-password',  label: lang === 'zh' ? '首次设置密码' : 'Set up password', color: 'bg-lantern-gold text-white' },
+            { href: '/join',                 label: lang === 'zh' ? '加入 / 续费' : 'Join / Renew',     color: 'bg-white border border-gray-200 text-lantern-ink' },
           ].map(btn => (
             <Link
               key={btn.href}
@@ -440,7 +440,7 @@ export default function FAQPage() {
         </div>
 
         {/* Still need help */}
-        <div className="mt-10 bg-[#0A2342] rounded-2xl p-6 text-center text-white">
+        <div className="mt-10 bg-lantern-deep rounded-2xl p-6 text-center text-white">
           <h2 className="font-bold text-lg mb-2">
             {lang === 'zh' ? '还有疑问？' : 'Still have questions?'}
           </h2>
@@ -452,7 +452,7 @@ export default function FAQPage() {
           <div className="flex flex-col sm:flex-row gap-3 justify-center">
             <a
               href="mailto:web@mmrunners.org"
-              className="inline-block bg-white text-[#0A2342] font-semibold text-sm px-5 py-2.5 rounded-full hover:bg-gray-100 transition-colors"
+              className="inline-block bg-white text-lantern-ink font-semibold text-sm px-5 py-2.5 rounded-full hover:bg-gray-100 transition-colors"
             >
               web@mmrunners.org
             </a>

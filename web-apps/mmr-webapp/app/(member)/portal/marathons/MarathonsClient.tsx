@@ -27,7 +27,7 @@ function Ext({ href, children }: { href: string; children: React.ReactNode }) {
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="bg-white rounded-2xl border border-gray-200 p-5 mb-5">
-      <h2 className="text-lg font-semibold text-[#0A2342] mb-3">{title}</h2>
+      <h2 className="text-lg font-semibold text-lantern-ink mb-3">{title}</h2>
       {children}
     </section>
   )
@@ -41,7 +41,7 @@ export default function MarathonsClient() {
   return (
     <div className="max-w-4xl mx-auto">
       <header className="mb-6">
-        <h1 className="text-2xl font-bold text-[#0A2342]">
+        <h1 className="text-2xl font-bold text-lantern-ink">
           {t('Qualifying for Boston', '波士顿马拉松资格')}
         </h1>
         <p className="text-gray-600 text-sm mt-1">

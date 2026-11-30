@@ -35,7 +35,7 @@ export default function EventCard({
             {/* Date-only value — formatLongDate avoids the UTC-midnight day-early shift */}
             {formatLongDate(event.eventDate, locale)}
           </p>
-          <h3 className="font-semibold text-[#0A2342] leading-snug">{event.eventName}</h3>
+          <h3 className="font-semibold text-lantern-ink leading-snug">{event.eventName}</h3>
 
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-xs text-gray-500">
             {event.location && (
