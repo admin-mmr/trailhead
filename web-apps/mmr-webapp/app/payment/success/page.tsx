@@ -44,7 +44,7 @@ export default async function PaymentSuccessPage({
   const isDonation = paymentType.toLowerCase() === 'donation'
 
   return (
-    <main className="min-h-screen bg-gray-50 py-12">
+    <main className="min-h-screen bg-gradient-to-b from-lantern-blush to-lantern-blush-2 py-12">
       <div className="max-w-2xl mx-auto px-4">
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 text-center">
           {loadError ? (
@@ -52,7 +52,7 @@ export default async function PaymentSuccessPage({
               <div className="w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Clock className="w-9 h-9 text-amber-500" />
               </div>
-              <h1 className="text-2xl font-bold text-[#0A2342] mb-2">
+              <h1 className="text-2xl font-bold text-lantern-ink mb-2">
                 Payment status unavailable · 无法获取付款状态
               </h1>
               <p className="text-gray-600">
@@ -67,13 +67,13 @@ export default async function PaymentSuccessPage({
               <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <CheckCircle className="w-9 h-9 text-green-500" />
               </div>
-              <h1 className="text-2xl font-bold text-[#0A2342] mb-2">
+              <h1 className="text-2xl font-bold text-lantern-ink mb-2">
                 {isDonation ? 'Thank You for Your Donation!' : 'Payment Successful!'}
                 {' · '}
                 {isDonation ? '感谢您的捐赠！' : '付款成功！'}
               </h1>
               {amount != null && (
-                <p className="text-3xl font-bold text-[#F47B20] mb-4">${amount.toFixed(2)}</p>
+                <p className="text-3xl font-bold text-lantern-gold mb-4">${amount.toFixed(2)}</p>
               )}
               {!livemode && (
                 <div className="mb-4 mx-auto max-w-md px-4 py-2 bg-amber-50 border border-amber-200 rounded-lg text-sm text-amber-700 font-semibold">
@@ -110,7 +110,7 @@ export default async function PaymentSuccessPage({
                   <p className="text-xs text-gray-500 uppercase tracking-wider">
                     Reference Number · 参考号
                   </p>
-                  <p className="text-lg font-mono font-bold text-[#0A2342] mt-1">{refId}</p>
+                  <p className="text-lg font-mono font-bold text-lantern-ink mt-1">{refId}</p>
                 </div>
               )}
             </>
@@ -119,7 +119,7 @@ export default async function PaymentSuccessPage({
               <div className="w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Clock className="w-9 h-9 text-amber-500" />
               </div>
-              <h1 className="text-2xl font-bold text-[#0A2342] mb-2">
+              <h1 className="text-2xl font-bold text-lantern-ink mb-2">
                 Payment Processing · 付款处理中
               </h1>
               <p className="text-gray-600 mb-4">
@@ -133,7 +133,7 @@ export default async function PaymentSuccessPage({
           <div className="flex gap-4 justify-center mt-4">
             <a
               href="/"
-              className="bg-[#0A2342] text-white px-8 py-3 rounded-xl font-semibold hover:bg-[#0d2d55] transition-colors"
+              className="bg-brand-crimson text-white px-8 py-3 rounded-xl font-semibold hover:bg-brand-crimson-dark transition-colors"
             >
               Back to Home · 返回首页
             </a>
