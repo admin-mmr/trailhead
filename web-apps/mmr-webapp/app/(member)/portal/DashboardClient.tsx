@@ -6,6 +6,7 @@ import { Trophy, ArrowRight, AlertCircle, Clock, Upload, Camera, CalendarDays, E
 import { useLang } from '@/lib/i18n/context'
 import { formatLocaleDate, daysUntilExpiryNY } from '@/lib/date'
 import type { Member } from '@/types'
+import RenewEarlyCard from './_components/RenewEarlyCard'
 
 interface PendingEvent {
   event_id: string
@@ -183,6 +184,9 @@ export default function DashboardClient({ member, payments, galleryUrl }: Props)
           </div>
         </div>
       </div>
+
+      {/* Active members can pay before expiration (navbar hides /join for them) */}
+      <RenewEarlyCard member={member} lang={lang} />
 
       {/* Quick links */}
       <div className="grid sm:grid-cols-2 gap-4">
