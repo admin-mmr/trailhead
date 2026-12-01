@@ -126,6 +126,28 @@ else
   echo "    then: security add-generic-password -U -a \"\$USER\" -s MMR_STRIPE_WEBHOOK_SECRET -w 'whsec_…'"
 fi
 
+# ── 3.6 Session signing secrets (required for ANY local sign-in) ──
+# AUTH_SECRET signs NextAuth's own cookies; JWT_SECRET signs the app session
+# cookie that middleware.ts + lib/auth/session.ts verify. Without them every
+# /api/auth/* call 500s with MissingSecret and sign-in silently never sticks.
+# They only sign cookies THIS local server issues, so a random local value is
+# correct — never copy the production values here. Generated once, then kept
+# in Keychain so local sessions survive restarts.
+load_or_create_secret() {
+  local var="$1" service="$2" val
+  val=$(security find-generic-password -s "$service" -w 2>/dev/null || true)
+  if [[ -z "$val" ]]; then
+    val=$(openssl rand -base64 32)
+    security add-generic-password -U -a "$USER" -s "$service" -w "$val"
+    echo "✓  $var generated (local-only) and saved to Keychain as $service"
+  else
+    echo "✓  $var set from Keychain"
+  fi
+  export "$var=$val"
+}
+load_or_create_secret AUTH_SECRET MMR_LOCAL_AUTH_SECRET
+load_or_create_secret JWT_SECRET  MMR_LOCAL_JWT_SECRET
+
 # ── 4. Start dev server ──────────────────────────────────────
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
