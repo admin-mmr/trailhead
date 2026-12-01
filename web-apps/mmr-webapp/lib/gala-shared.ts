@@ -1,0 +1,181 @@
+// ============================================================
+// lib/gala-shared.ts — client-safe gala registration types, limits and pricing
+//
+// Imported by BOTH the browser (cart page) and the server (lib/db/gala/*).
+// Must stay free of server imports: pulling mysql2 into a client component
+// breaks the bundle on 'net'/'tls' (see CLAUDE.md, calendar landmine).
+//
+// Pricing is a pure function so the page preview and the checkout total come
+// from the same code. The server is still the authority: it re-verifies every
+// member and recomputes at checkout; the client figure is display-only.
+// ============================================================
+
+export type GalaOrderStatus = 'draft' | 'checkout' | 'paid' | 'waitlist' | 'expired' | 'cancelled'
+export type PriceType = 'member' | 'nonmember'
+
+/**
+ * Why an attendee got the price they did.
+ *  member     — MemberID + last name matched an active (or lifetime) member
+ *  nonmember  — no MemberID given
+ *  unverified — a MemberID was given but did not match that last name
+ *  inactive   — matched, but the membership is not active (renew for the member price)
+ */
+export type MemberCheck = 'member' | 'nonmember' | 'unverified' | 'inactive'
+
+export const GALA_LIMITS = {
+  nameMax:      100,
+  emailMax:     255,
+  wechatMax:    100,
+  memberIdMax:  10,
+  /** Upper bound on the extra contribution, so a typo can't charge $60,000. */
+  donationMax:  10000,
+} as const
+
+/** Team affiliation choices, in the order the old Google Form listed them. */
+export const GALA_TEAMS: { value: string; en: string; zh: string }[] = [
+  { value: 'manhattan',    en: 'Manhattan',     zh: '曼哈顿' },
+  { value: 'long_island',  en: 'Long Island',   zh: '长岛' },
+  { value: 'great_neck',   en: 'Great Neck',    zh: '大颈' },
+  { value: 'queens',       en: 'Queens',        zh: '昆西' },
+  { value: 'brooklyn',     en: 'Brooklyn',      zh: '布鲁克林' },
+  { value: 'new_jersey',   en: 'New Jersey',    zh: '新泽西' },
+  { value: 'jersey_city',  en: 'Jersey City',   zh: '泽西城' },
+  { value: 'westchester',  en: 'Westchester',   zh: '威郡' },
+  { value: 'connecticut',  en: 'Connecticut',   zh: '康州' },
+  { value: 'other',        en: 'Other',         zh: '其他' },
+]
+export const GALA_TEAM_VALUES = GALA_TEAMS.map(t => t.value)
+
+export interface GalaEventPublic {
+  slug:                 string
+  titleEn:              string
+  titleZh:              string | null
+  eventDate:            string   // YYYY-MM-DD
+  /** SOFT close (UTC ISO). After it, only drafts created before it can still pay. */
+  closesAt:             string
+  capacity:             number
+  seatsLeft:            number
+  memberPrice:          number
+  nonmemberPrice:       number
+  maxGuests:            number
+  /** new registrations accepted: status 'open' and before closesAt */
+  registrationOpen:     boolean
+  /** HARD close by an admin: nothing unpaid can be paid any more */
+  hardClosed:           boolean
+  /** TEST RUN: payment is simulated, nothing is charged, registrations are not real */
+  isTest:               boolean
+}
+
+export interface CartAttendeeInput {
+  firstName: string
+  lastName:  string
+  memberId?: string | null
+}
+
+export interface CartInput {
+  firstName: string
+  lastName:  string
+  email:     string
+  wechatId?: string | null
+  team?:     string | null
+  /** registrant's own MemberID — ignored when signed in (the session decides) */
+  memberId?: string | null
+  guests:    CartAttendeeInput[]
+  donation:  number
+}
+
+export interface PricedAttendee {
+  position:     number
+  isRegistrant: boolean
+  firstName:    string
+  lastName:     string
+  /** verified MemberID only; null for non-members and failed checks */
+  memberId:     string | null
+  check:        MemberCheck
+  priceType:    PriceType
+  price:        number
+}
+
+export interface GalaCartView {
+  orderId:     string
+  status:      GalaOrderStatus
+  /** this cart may still be paid (open, or a late check-in after a soft close) */
+  canPay:      boolean
+  isTopUp:     boolean
+  firstName:   string
+  lastName:    string
+  email:       string
+  wechatId:    string | null
+  team:        string | null
+  attendees:   PricedAttendee[]
+  memberCount: number
+  nonmemberCount: number
+  ticketTotal: number
+  donation:    number
+  total:       number
+}
+
+export interface GalaPaidOrderView {
+  orderId:   string
+  paidAt:    string | null
+  isTopUp:   boolean
+  firstName: string
+  lastName:  string
+  email:     string
+  wechatId:  string | null
+  team:      string | null
+  attendees: { firstName: string; lastName: string; priceType: PriceType }[]
+  ticketTotal: number
+  donation:  number
+  total:     number
+}
+
+export interface GalaCartResponse {
+  event:      GalaEventPublic
+  signedIn:   boolean
+  /** signed-in member's own details, to prefill a new cart */
+  me?:        { memberId: string; firstName: string; lastName: string; email: string; wechatId: string | null; active: boolean }
+  cart:       GalaCartView | null
+  paidOrders: GalaPaidOrderView[]
+  /** the caller had an unpaid registration that a hard close expired */
+  expiredOrder: boolean
+  /** present only when this request created an anonymous cart */
+  resumeToken?: string
+}
+
+/** Round to cents without float drift (0.1 + 0.2 problems on totals). */
+export function toCents(amount: number): number {
+  return Math.round(amount * 100)
+}
+
+/** Price one attendee from its member check. Only a verified active member gets the member price. */
+export function priceFor(check: MemberCheck, prices: { member: number; nonmember: number }): {
+  priceType: PriceType
+  price: number
+} {
+  return check === 'member'
+    ? { priceType: 'member', price: prices.member }
+    : { priceType: 'nonmember', price: prices.nonmember }
+}
+
+/** Totals for a priced cart. Integer cents internally so the sum is exact. */
+export function cartTotals(attendees: { priceType: PriceType; price: number }[], donation: number): {
+  memberCount: number
+  nonmemberCount: number
+  ticketTotal: number
+  total: number
+} {
+  const ticketCents = attendees.reduce((s, a) => s + toCents(a.price), 0)
+  const donationCents = toCents(Math.max(0, donation || 0))
+  return {
+    memberCount:    attendees.filter(a => a.priceType === 'member').length,
+    nonmemberCount: attendees.filter(a => a.priceType === 'nonmember').length,
+    ticketTotal:    ticketCents / 100,
+    total:          (ticketCents + donationCents) / 100,
+  }
+}
+
+/** localStorage key for an anonymous cart's resume token. */
+export function galaTokenKey(slug: string): string {
+  return `gala:${slug}:token`
+}

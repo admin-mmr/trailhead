@@ -75,6 +75,11 @@ export const ACCESS_CONFIG: AccessRule[] = [
   // even though only members can actually cast a ballot.
   { prefix: '/poll',                  tier: 'public', note: 'Community poll — vote + results, no login' },
   { prefix: '/api/poll',              tier: 'public', note: 'Poll API — voter is identified by MemberID + last name in the handler' },
+  // Gala registration is open to non-members. The cart is identified in the
+  // handler (session cookie, else an anonymous resume token) — a session tier
+  // here would lock non-members out entirely.
+  { prefix: '/gala',                  tier: 'public', note: 'Gala registration page — members and non-members' },
+  { prefix: '/api/gala',              tier: 'public', note: 'Gala cart/checkout — caller resolved from session or resume token in the handler' },
 ]
 
 /**

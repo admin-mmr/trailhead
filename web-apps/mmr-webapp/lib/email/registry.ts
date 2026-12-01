@@ -34,6 +34,7 @@ import {
   familyMemberAddedEmailHtml,
   passwordResetEmailHtml,
 } from './templates'
+import { GALA_TEMPLATE_PREVIEWS } from './registry-gala'
 import { RENEWAL_STAGES } from '../membership/renewal-stages'
 
 /**
@@ -53,6 +54,10 @@ export const EMAIL_TYPES = {
   family_renewal:          'family_renewal',
   family_member_added:     'family_member_added',
   password_reset:          'password_reset',
+  gala_confirmation:       'gala_confirmation',
+  gala_resume_link:        'gala_resume_link',
+  gala_guest_notice:       'gala_guest_notice',
+  gala_pay_reminder:       'gala_pay_reminder',
 } as const
 
 export type EmailType = (typeof EMAIL_TYPES)[keyof typeof EMAIL_TYPES]
@@ -263,6 +268,7 @@ export const EMAIL_TEMPLATE_PREVIEWS: TemplatePreview[] = [
         expiryMins: 60,
       }),
   },
+  ...GALA_TEMPLATE_PREVIEWS,
 ]
 
 export function findTemplatePreview(id: string): TemplatePreview | undefined {
