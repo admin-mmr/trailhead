@@ -108,11 +108,3 @@ export const OPTIONAL_EXERCISES: Exercise[] = [
     notes: bi('For glute max + glute med', '练臀大肌 + 臀中肌'),
   },
 ]
-
-/** "&t=313s" → "5:13", so the button can say where the clip starts. */
-export function videoStart(url: string): string | null {
-  const m = /[?&]t=(\d+)s?\b/.exec(url)
-  if (!m) return null
-  const s = Number(m[1])
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-}
