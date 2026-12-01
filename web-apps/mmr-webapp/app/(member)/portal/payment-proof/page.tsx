@@ -43,7 +43,7 @@ function PaymentProofContent() {
         <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
           <CheckCircle className="w-9 h-9 text-green-500" />
         </div>
-        <h2 className="text-2xl font-bold text-[#0A2342] mb-2">
+        <h2 className="text-2xl font-bold text-lantern-ink mb-2">
           {lang === 'zh' ? '截图上传成功！' : 'Screenshot Uploaded!'}
         </h2>
         <p className="text-gray-600 mb-6">
@@ -52,7 +52,7 @@ function PaymentProofContent() {
             : 'We\'ll review your payment and activate your membership shortly.'}
         </p>
         <button onClick={() => router.push('/portal')}
-          className="bg-[#0A2342] text-white px-8 py-3 rounded-xl font-semibold hover:bg-[#0d2d55] transition-colors">
+          className="bg-brand-crimson text-white px-8 py-3 rounded-xl font-semibold hover:bg-brand-crimson-dark transition-colors">
           {lang === 'zh' ? '返回会员中心' : 'Back to Portal'}
         </button>
       </div>
@@ -67,7 +67,7 @@ function PaymentProofContent() {
         {lang === 'zh' ? '返回' : 'Back'}
       </button>
 
-      <h1 className="text-2xl font-bold text-[#0A2342] mb-2">
+      <h1 className="text-2xl font-bold text-lantern-ink mb-2">
         {lang === 'zh' ? '上传付款截图' : 'Upload Payment Screenshot'}
       </h1>
       <p className="text-gray-500 text-sm mb-2">
@@ -90,7 +90,7 @@ function PaymentProofContent() {
 
       <form onSubmit={handleSubmit}>
         <div
-          className="border-2 border-dashed border-gray-300 rounded-xl p-10 text-center cursor-pointer hover:border-[#F47B20] transition-colors"
+          className="border-2 border-dashed border-gray-300 rounded-xl p-10 text-center cursor-pointer hover:border-lantern-gold-foil transition-colors"
           onClick={() => fileRef.current?.click()}
           onDragOver={e => e.preventDefault()}
           onDrop={e => {
@@ -100,7 +100,7 @@ function PaymentProofContent() {
           }}>
           <Upload className="w-12 h-12 text-gray-400 mx-auto mb-3" />
           {proofFile ? (
-            <p className="text-sm font-medium text-[#0A2342]">{proofFile.name}</p>
+            <p className="text-sm font-medium text-lantern-ink">{proofFile.name}</p>
           ) : (
             <>
               <p className="text-sm font-medium text-gray-700">
@@ -114,7 +114,7 @@ function PaymentProofContent() {
         </div>
 
         <button type="submit" disabled={!proofFile || submitting}
-          className="mt-6 w-full bg-[#0A2342] text-white py-3 rounded-xl font-semibold hover:bg-[#0d2d55] transition-colors disabled:opacity-50">
+          className="mt-6 w-full bg-brand-crimson text-white py-3 rounded-xl font-semibold hover:bg-brand-crimson-dark transition-colors disabled:opacity-50">
           {submitting
             ? (lang === 'zh' ? '上传中…' : 'Uploading…')
             : (lang === 'zh' ? '提交截图' : 'Submit Screenshot')}

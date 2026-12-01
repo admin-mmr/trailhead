@@ -1,3 +1,35 @@
+### 11-30 UTC — Portal links to `/strength-training`
+Changed: Portal sidebar entry (Dumbbell icon, under NYRR Results) + dashboard Quick links card, both pointing at the public `/strength-training` page (no portal copy, stays ungated).
+Status: tsc + lint + build green, jest 1061 pass. Not browser-checked logged in (would need prod login). Next: confirm on the PR preview / prod after deploy.
+
+### 11-29 UTC — NYRR upcoming-race discovery rebuilt on public Haku event pages
+Changed: events/search only lists races after results post; the Haku widget 500s since nyrr.org's Astro rebuild (~Aug) and www.nyrr.org is Queue-it-gated, so the calendar had 0 future races. NEW `mmr-admin/nyrr_haku_upcoming.py` probes `events.nyrr.org/<slug>` (schema.org Event JSON-LD; slugs derived from our race history + reconcile notes + `SEED_SLUGS`/`NYRR_HAKU_EXTRA_SLUGS`), wired into weekly `run_discovery` + `POST /api/discover-upcoming`. Discovery now adopts a matching slug row instead of duplicating it; reconcile merges slug duplicates (moves RSVPs, refuses if runners) and runs BEFORE finisher loading.
+Status: pytest 1628 passed; live dry run finds 8 races Dec 5 → May 15 (Corbitt, Frosty, Midnight Run, Kleinerman, Al Gordon, Wash Hts, NYC Half, Brooklyn Half). In PR #49, not deployed; prod not written. Also NEW member page `/portal/marathons` (Boston-qualifier standards + 8 tri-state marathons, data in `lib/marathons.ts`, re-verify each fall), linked from sidebar + Race Calendar.
+Next: deploy mmr-admin, then run "Discover upcoming" once (or wait for Mon 06:00 UTC); Fred Lebow Half + BK 5K Haku slugs unknown — add via `slugs` body when found.
+
+### 11-29 UTC — Webapp: "find me in one race" NYRR self-linking
+Changed: Unlinked members on `/portal/nyrr` pick one past race + enter bib OR name & age → found / not_found / ambiguous / taken; confirm links that row (`lib/db/nyrr-race-match.ts`, `/api/members/me/nyrr-match` + `/confirm`), saves NYRRRunnerName (+ YearBorn from event_year−age if empty), then offers other-race candidates. Old name+birth-year search kept as 2nd tab; checklist extracted to `CandidateList.tsx`.
+Status: jest 1053 pass, lint + build green, SQL verified read-only on prod (bib via `uq_event_bib`, ~1s). Not browser-tested (would write prod links). No migration.
+Next: click through on staging/prod with a disposable member; consider rate-limiting the lookup.
+
+### 11-29 UTC — Public bilingual `/strength-training` page
+Changed: NEW `app/(public)/strength-training/{page.tsx,exercises.ts}` — single-leg glute/leg routine for runners from a member's WeChat post (7 core + 3 optional, YouTube demo links w/ start time), EN/中文 via `useLang` + `bi()`; nav link `nav.strength` (Strength / 力量训练).
+Status: tsc + lint + `npm run build` green; verified in browser both languages. Next: have a native speaker check the Chinese exercise names; decide if it stays in top nav vs home Explore tiles.
+
+### 10-28 UTC — mmr-admin `/district/<name>` member-count page (e.g. /district/Brooklyn)
+Changed: NEW `mmr-admin/api_district_count.py` — admin-only server-rendered page, big count for `?status=active|inactive` (default active, exact `members.Status`, so lifetime/expired show only in the breakdown line); toggle is plain links, every view bookmarkable. `login_required` now saves the requested GET path in `session['login_next']` and OAuth/password sign-in return there (`_pop_login_next`, same-site paths only). Complements #45's `/#district/Brooklyn` list deep link (hash survives via sessionStorage; both mechanisms coexist).
+Status: 16 new tests (`tests/test_district_count.py`) + auth matrix + coverage registry; verified locally against prod data (Brooklyn 31 active / 3 inactive). Next: deploys with the PR merge — check https://admin.mmrunners.org/district/Brooklyn after the Azure deploy run.
+
+### 10-26 UTC — mmr-admin: admin role required on every non-public route
+Changed: Any member with a portal `password_hash` could sign in at admin.mmrunners.org (`/auth/password` → role `'none'`) and, since most routes were `@login_required`-only, read every member's PII via `/api/district/*` + CSV exports and the Data Browser (`/api/tables/members`, incl. `password_hash`), or repoint the DB (`/api/connection/set`). Added `@require_role('admin')` to all 53 such routes (only `/api/me` stays login-only); `/` now shows a "No admin access" page (403) for role `'none'`. `test_auth_matrix.py` now enforces admin-by-default via `LOGIN_ONLY_ROUTES`.
+Status: `pytest mmr-admin/tests` green (1609 passed). Not deployed.
+Next: consider `super_admin` for `/api/connection/set`; escape `error` in `render_login()` (reflected into `/login?error=` HTML).
+
+### 10-06 15:30 UTC — my.mmrunners.org outage: SWA custom domain binding had vanished
+Changed: Site failed with a TLS cert-name mismatch (DNS CNAME intact, but `mmr-webapp` had `customDomains: []`, no delete in the 90-day activity log). Re-bound via `az staticwebapp hostname set` → Ready 15:15 UTC, cert CN=my.mmrunners.org. SWA app settings `NEXTAUTH_URL` + `NEXT_PUBLIC_APP_URL` → `https://my.mmrunners.org`; deploy workflow's build-time `NEXTAUTH_URL` changed to match (it is inlined at build, so the app setting alone did nothing). OAuth redirect URIs for Google + Entra added by user.
+Status: domain + HTTPS verified 200; auth URLs switch on the next deploy of this commit.
+Next: after deploy, confirm `/api/auth/providers` shows my.mmrunners.org callbacks + test a Google login. Rotate the MySQL password (exposed in plain text in SWA `DATABASE_URL`). Weekly renewal-reminders run failed 09-29 (likely missing `JOB_SECRET`).
+
 ### 09-23 UTC — Static HTML playground at /playground
 Changed: NEW `web-apps/mmr-webapp/public/playground/` for standalone HTML pages served as-is (first page: `capstone-project-atlas.html`) + an `index.html` list; one `rewrites()` entry in `next.config.mjs` maps bare `/playground` to it. Public by default (unmatched prefix in `lib/access.ts`), all pages `noindex`.
 Status: verified on local dev — `/playground`, `/playground/index.html` and the page all 200 and render.

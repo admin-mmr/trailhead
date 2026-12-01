@@ -14,6 +14,7 @@ const NAV_LINKS = [
   { href: '/',              keyEn: 'nav.home' as const },
   { href: '/join',          keyEn: 'nav.join' as const },
   { href: '/hall-of-fame',  keyEn: 'nav.hof' as const },
+  { href: '/strength-training', keyEn: 'nav.strength' as const },
   { href: '/donate',        keyEn: 'nav.donate' as const },
 ] as const
 

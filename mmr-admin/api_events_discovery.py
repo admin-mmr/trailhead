@@ -3,19 +3,13 @@ NYRR Event Discovery — Routes for discovering events from public APIs.
 Extracted from api_events.py to keep routes modular.
 """
 
-import os
-import re
-import requests
-from datetime import datetime, date, timedelta
+from datetime import datetime, date
 from flask import Blueprint, request, jsonify
 from auth import login_required, require_role
 from db import execute, query
 
 events_discovery_bp = Blueprint('events_discovery', __name__)
 
-# NYRR API constants
-NYRR_UPCOMING_API = "https://widget.hakuapp.com/v2/event_lists"
-NYRR_UPCOMING_API_KEY = os.environ.get("NYRR_HAKU_API_KEY", "")
 
 
 @events_discovery_bp.route('/api/discover/reconcile-slugs', methods=['POST'])
@@ -44,6 +38,32 @@ def api_reconcile_slugs():
         return jsonify({'ok': False, 'error': str(e)}), 500
 
 
+def _adopt_slug_row(ev, event_date):
+    """If a slug-coded row exists for the same race day + name, rewrite it to
+    the canonical code. Returns True when a row was adopted."""
+    from nyrr_haku_upcoming import is_haku_slug, same_race
+    from sync_worker_reconcile import canonical_results_url
+    rows = query(
+        "SELECT id, event_code, event_name FROM nyrr_events "
+        "WHERE LOCATE('-', event_code) > 0 AND event_date = %s",
+        [event_date],
+    )
+    for row in rows:
+        if is_haku_slug(row['event_code']) and same_race(row['event_name'], ev.event_name):
+            execute("""
+                UPDATE nyrr_events
+                   SET event_code = %s, event_url = %s, event_name = %s,
+                       is_virtual = %s,
+                       notes = CONCAT(IFNULL(notes,''), %s)
+                 WHERE id = %s
+            """, (ev.event_code, canonical_results_url(ev.event_code),
+                  ev.event_name, int(ev.is_virtual),
+                  f" [reconciled: slug\u2192canonical {row['event_code']}]",
+                  row['id']))
+            return True
+    return False
+
+
 def discover_current_events():
     """Scan events/search (rmsprodapi.nyrr.org — no key, no bot-gate) for the
     current + prior year and insert any not yet in nyrr_events.
@@ -64,7 +84,7 @@ def discover_current_events():
     current_year = date.today().year
     years_to_scan = [current_year, current_year - 1]
 
-    inserted = 0
+    inserted = adopted = 0
     for year in years_to_scan:
         try:
             events = client.search_events(year=year)
@@ -90,6 +110,12 @@ def discover_current_events():
 
             if existing:
                 continue  # Skip existing
+
+            # Announced earlier under its Haku slug? Adopt that row instead of
+            # inserting a duplicate — keeps its id, so RSVPs survive.
+            if event_date and _adopt_slug_row(ev, event_date):
+                adopted += 1
+                continue
 
             # Parse event_date to check if upcoming
             upcoming = False
@@ -118,7 +144,7 @@ def discover_current_events():
                 print(f"[discover] DB insert error for {event_code}: {insert_err}", flush=True)
                 pass
 
-    return {'ok': True, 'discovered': inserted, 'events': inserted}
+    return {'ok': True, 'discovered': inserted, 'events': inserted, 'adopted': adopted}
 
 
 @events_discovery_bp.route('/api/discover', methods=['POST'])
@@ -139,113 +165,21 @@ def api_discover_events():
         return jsonify({'ok': False, 'error': str(e)}), 500
 
 
-# --- Haku "Upcoming Events" widget (current 2026 markup) -------------------
-# NOTE: the old series_id/query_type params return HTTP 500 and the old markup
-# exposed a data-event-code attribute that no longer exists. The live widget
-# (as embedded on nyrr.org) uses widget_scope/widget_title params, requires the
-# nyrr.org Origin/Referer, and exposes only a registration slug — used here as
-# event_code (reconcile resolves it to the canonical code once results post).
-_HAKU_PARAMS = {
-    "widget_title": "Upcoming Events",
-    "widget_scope": "Endurance, Ticketed, Volunteer, Trainings, Auction",
-    "title_font_family": "Inter", "body_font_family": "Inter",
-    "name_font_family": "Inter", "tag_font_family": "Inter",
-    "price_font_family": "Inter", "filter_font_family": "Inter",
-}
-_HAKU_HEADERS = {
-    "accept": "text/html",
-    "origin": "https://www.nyrr.org",
-    "referer": "https://www.nyrr.org/",
-    "user-agent": ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-                   "AppleWebKit/537.36 (KHTML, like Gecko) "
-                   "Chrome/149.0.0.0 Safari/537.36"),
-}
-
-
-def _parse_haku_blocks(html_text):
-    """Yield a dict per <div class="upcoming-event"> block in the widget HTML."""
-    import html as _html
-    for block in re.split(r'<div class="upcoming-event"', html_text)[1:]:
-        d = re.search(r'data-start-date="([^"]+)"', block)
-        edate = None
-        if d:
-            try:
-                edate = datetime.strptime(d.group(1), "%Y/%m/%d").date()
-            except ValueError:
-                edate = None
-        s = re.search(r'events\.nyrr\.org/([^"?]+)', block)
-        slug = s.group(1).strip('/') if s else None
-        t = re.search(r'upcoming-race-title">([^<]+)<', block)
-        title = _html.unescape(t.group(1).strip()) if t else 'Unknown'
-        loc = re.search(r'upcoming-race-location">([^<]+)<', block)
-        location = _html.unescape(loc.group(1).strip()) if loc else None
-        st = re.search(r'data-sub-types="([^"]*)"', block)
-        yield {'slug': slug, 'title': title, 'date': edate,
-               'location': location, 'sub_types': st.group(1) if st else ''}
-
-
-def discover_upcoming_events(start_date=None, end_date=None,
-                             include_volunteers=False, exclude_youth=True):
-    """Scrape NYRR's Haku 'Upcoming Events' widget and upsert new races.
-
-    Callable from both the HTTP route and the scheduler. Defaults to a rolling
-    next-12-months window. Returns a summary dict.
-    """
-    if not NYRR_UPCOMING_API_KEY:
-        return {'ok': False, 'error': 'NYRR_HAKU_API_KEY not configured'}
-
-    start_date = start_date or date.today()
-    end_date = end_date or (date.today() + timedelta(days=365))
-
-    params = dict(_HAKU_PARAMS, api_key=NYRR_UPCOMING_API_KEY)
-    headers = dict(_HAKU_HEADERS, **{'x-api-key': NYRR_UPCOMING_API_KEY})
-    resp = requests.get(NYRR_UPCOMING_API, params=params, headers=headers, timeout=20)
-    if resp.status_code != 200:
-        return {'ok': False, 'error': f'Haku widget HTTP {resp.status_code}'}
-
-    discovered = skipped = filtered = 0
-    for ev in _parse_haku_blocks(resp.text):
-        slug, name, edate = ev['slug'], ev['title'], ev['date']
-        if not slug or edate is None or not (start_date <= edate <= end_date):
-            filtered += 1
-            continue
-        is_vol = 'volunteer' in name.lower() or 'volunteer' in ev['sub_types'].lower()
-        if is_vol and not include_volunteers:
-            filtered += 1
-            continue
-        if exclude_youth and 'rising nyrr' in name.lower():
-            filtered += 1
-            continue
-        if query("SELECT id FROM nyrr_events WHERE event_code = %s", [slug]):
-            skipped += 1
-            continue
-        try:
-            execute("""
-                INSERT INTO nyrr_events
-                (event_code, event_name, event_url, location, event_date,
-                 event_year, is_upcoming, is_virtual, processing_status)
-                VALUES (%s, %s, %s, %s, %s, %s, 1, 0, 'Pending')
-            """, (slug, name, f"https://events.nyrr.org/{slug}", ev['location'],
-                  edate, edate.year))
-            discovered += 1
-        except Exception as insert_err:
-            print(f"[discover-upcoming] insert error {slug!r}: {insert_err}", flush=True)
-
-    return {'ok': True, 'discovered': discovered, 'skipped': skipped,
-            'filtered': filtered,
-            'window': [start_date.isoformat(), end_date.isoformat()]}
-
-
 @events_discovery_bp.route('/api/discover-upcoming', methods=['POST'])
 @login_required
 @require_role('admin')
 def api_discover_upcoming():
-    """Fetch upcoming/announced races from NYRR's public Haku widget."""
+    """Find announced races via NYRR's public Haku event pages
+    (see nyrr_haku_upcoming — the old widget endpoint is dead)."""
     try:
+        from nyrr_haku_upcoming import discover_haku_upcoming
         body = request.get_json(silent=True) or {}
-        result = discover_upcoming_events(
-            include_volunteers=bool(body.get('include_volunteers', False)),
-            exclude_youth=bool(body.get('exclude_youth', True)),
+        slugs = body.get('slugs') or []
+        if not isinstance(slugs, list):
+            return jsonify({'ok': False, 'error': 'slugs must be a list'}), 400
+        result = discover_haku_upcoming(
+            dry_run=bool(body.get('dry_run', False)),
+            extra_slugs=[str(x) for x in slugs][:50],
         )
         return jsonify(result), (200 if result.get('ok') else 400)
     except Exception as e:

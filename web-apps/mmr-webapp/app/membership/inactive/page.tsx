@@ -109,14 +109,16 @@ function InactiveContent() {
   // Still waiting on the silent mount-check — render nothing to avoid a flash
   if (initialCheck) return null
 
-  const headerColor = isPending ? 'bg-amber-500' : isExpired ? 'bg-orange-600' : 'bg-[#1F497D]'
+  const headerColor = isPending
+    ? 'bg-gradient-to-br from-lantern-gold to-brand-gold-dark'
+    : 'bg-gradient-to-br from-brand-crimson to-brand-crimson-dark'
   const headerIcon  = isPending ? '⏳' : isExpired ? '🔄' : '🔒'
   const headerTitle = isPending ? 'Membership Pending' : isExpired ? 'Membership Expired' : 'Membership Inactive'
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
+    <div className="min-h-screen bg-gradient-to-b from-lantern-blush to-lantern-blush-2 flex flex-col">
       {/* Minimal top bar with logout */}
-      <div className="bg-[#0A2342] px-4 py-2 flex items-center justify-between">
+      <div className="bg-lantern-deep px-4 py-2 flex items-center justify-between">
         <Link href="/" className="text-white/70 text-xs hover:text-white transition-colors">
           ← Home
         </Link>
@@ -132,32 +134,32 @@ function InactiveContent() {
         <div className="max-w-md w-full">
 
           {/* Card */}
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+          <div className="bg-white rounded-[22px] border border-lantern-line overflow-hidden shadow-[0_18px_40px_-16px_rgba(140,14,32,0.16)]">
 
             {/* Header stripe */}
             <div className={`px-8 py-6 ${headerColor}`}>
               <div className="text-white text-center">
                 <div className="text-4xl mb-2">{headerIcon}</div>
-                <h1 className="text-xl font-bold">{headerTitle}</h1>
+                <h1 className="font-lantern text-xl font-bold tracking-tight">{headerTitle}</h1>
                 <p className="text-sm opacity-80 mt-1">Misty Mountain Runners · 岚山跑团</p>
               </div>
             </div>
 
             {/* Member info strip (shown when we have data) */}
             {member && (
-              <div className="px-8 py-4 bg-gray-50 border-b border-gray-100">
-                <p className="text-xs text-gray-400 uppercase tracking-wider mb-2">Your Account</p>
+              <div className="px-8 py-4 bg-lantern-blush border-b border-lantern-line">
+                <p className="text-xs text-lantern-ink-soft uppercase tracking-wider mb-2">Your Account</p>
                 <div className="space-y-1">
                   {(member.firstName || member.lastName) && (
-                    <p className="text-sm font-semibold text-gray-800">
+                    <p className="text-sm font-semibold text-lantern-ink">
                       {[member.firstName, member.lastName].filter(Boolean).join(' ')}
                     </p>
                   )}
-                  <p className="text-sm text-gray-600">{member.email}</p>
+                  <p className="text-sm text-lantern-ink-soft">{member.email}</p>
                   {member.memberId && (
-                    <p className="text-xs text-gray-500">
+                    <p className="text-xs text-lantern-ink-soft">
                       Member ID:{' '}
-                      <span className="font-mono font-bold text-[#1F497D]">{member.memberId}</span>
+                      <span className="font-mono font-bold text-brand-crimson-dark">{member.memberId}</span>
                     </p>
                   )}
                 </div>
@@ -168,23 +170,23 @@ function InactiveContent() {
             <div className="px-8 py-6">
               {isPending ? (
                 <>
-                  <p className="text-gray-700 mb-4">
+                  <p className="text-lantern-ink mb-4">
                     Your application is <strong>under review</strong>. Our team will verify your
                     payment and activate your membership within <strong>1–2 business days</strong>.
                   </p>
-                  <p className="text-gray-600 text-sm mb-6">
+                  <p className="text-lantern-ink-soft text-sm mb-6">
                     Once activated you&apos;ll have full access to the member portal, photo service, race
                     results, and club events. You&apos;ll receive a confirmation email when your membership
                     goes live.
                   </p>
-                  <p className="text-gray-500 text-sm mb-6">
+                  <p className="text-lantern-ink-soft text-sm mb-6">
                     您的申请正在审核中，我们将在 1–2 个工作日内激活您的会员资格并发送确认邮件。
                   </p>
 
                   {/* Upload proof CTA — must NOT be under /portal (active-gated) */}
                   <Link
                     href="/payment-proof"
-                    className="block w-full text-center bg-amber-500 hover:bg-amber-600 text-white
+                    className="block w-full text-center bg-brand-crimson hover:bg-brand-crimson-dark text-white
                                font-semibold py-3 px-6 rounded-full transition-colors mb-3"
                   >
                     Upload Payment Screenshot →
@@ -192,18 +194,18 @@ function InactiveContent() {
                 </>
               ) : isExpired ? (
                 <>
-                  <p className="text-gray-700 mb-4">
+                  <p className="text-lantern-ink mb-4">
                     Your membership has <strong>expired</strong>. Renew now to regain full access —
                     member portal, club photos, race results, and all member benefits.
                   </p>
-                  <p className="text-gray-500 text-sm mb-6">
+                  <p className="text-lantern-ink-soft text-sm mb-6">
                     您的会员资格已过期。请续费以继续享受岚山跑团的所有会员权益。
                   </p>
 
                   {/* Renew CTA */}
                   <Link
                     href="/join"
-                    className="block w-full text-center bg-orange-600 hover:bg-orange-700 text-white
+                    className="block w-full text-center bg-brand-crimson hover:bg-brand-crimson-dark text-white
                                font-semibold py-3 px-6 rounded-full transition-colors mb-3"
                   >
                     Renew My Membership →
@@ -212,7 +214,7 @@ function InactiveContent() {
                   {/* Upload proof if payment already sent */}
                   <Link
                     href="/payment-proof"
-                    className="block w-full text-center border border-gray-300 hover:border-gray-400 text-gray-600
+                    className="block w-full text-center border border-lantern-line hover:border-lantern-gold-foil text-lantern-ink-soft
                                font-medium py-2.5 px-6 rounded-full transition-colors text-sm mb-3"
                   >
                     Already paid? Upload proof →
@@ -220,18 +222,18 @@ function InactiveContent() {
                 </>
               ) : (
                 <>
-                  <p className="text-gray-700 mb-4">
-                    Your membership has <strong>expired</strong>. Renew now to regain access to the
-                    member portal, club photos, race results, and all member benefits.
+                  <p className="text-lantern-ink mb-4">
+                    Your membership is <strong>not currently active</strong>. Renew now to regain
+                    access to the member portal, club photos, race results, and all member benefits.
                   </p>
-                  <p className="text-gray-500 text-sm mb-6">
-                    您的会员资格已过期。请续费以继续享受岚山跑团的所有会员权益。
+                  <p className="text-lantern-ink-soft text-sm mb-6">
+                    您的会员资格目前未激活。请续费以继续享受岚山跑团的所有会员权益。
                   </p>
 
                   {/* Renew CTA */}
                   <Link
                     href="/join"
-                    className="block w-full text-center bg-[#E86033] hover:bg-[#d4552c] text-white
+                    className="block w-full text-center bg-brand-crimson hover:bg-brand-crimson-dark text-white
                                font-semibold py-3 px-6 rounded-full transition-colors mb-3"
                   >
                     Renew My Membership →
@@ -243,7 +245,7 @@ function InactiveContent() {
               <button
                 onClick={handleCheckStatus}
                 disabled={checking}
-                className="w-full border border-gray-300 hover:border-gray-400 text-gray-700
+                className="w-full border border-lantern-line hover:border-lantern-gold-foil text-lantern-ink
                            font-medium py-2.5 px-6 rounded-full transition-colors disabled:opacity-50
                            disabled:cursor-not-allowed text-sm"
               >
@@ -251,17 +253,17 @@ function InactiveContent() {
               </button>
 
               {error && (
-                <p className="mt-3 text-sm text-red-600 text-center">{error}</p>
+                <p className="mt-3 text-sm text-brand-crimson-dark text-center">{error}</p>
               )}
             </div>
 
             {/* Footer */}
-            <div className="px-8 py-4 bg-gray-50 border-t border-gray-100 text-center">
-              <p className="text-xs text-gray-500">
+            <div className="px-8 py-4 bg-lantern-blush border-t border-lantern-line text-center">
+              <p className="text-xs text-lantern-ink-soft">
                 Questions?{' '}
                 <a
                   href="mailto:admin@mmrunners.org"
-                  className="text-[#1F497D] hover:underline"
+                  className="text-brand-crimson-dark hover:underline"
                 >
                   admin@mmrunners.org
                 </a>
@@ -270,8 +272,8 @@ function InactiveContent() {
           </div>
 
           {/* Back link */}
-          <p className="mt-4 text-center text-sm text-gray-500">
-            <Link href="/" className="hover:text-gray-700 transition-colors">
+          <p className="mt-4 text-center text-sm text-lantern-ink-soft">
+            <Link href="/" className="hover:text-lantern-ink transition-colors">
               ← Back to home
             </Link>
           </p>

@@ -3,16 +3,13 @@ In-app NYRR automation scheduler (runs on the Azure App Service that hosts
 mmr-admin — replaces the deleted GitHub Actions NYRR sync workflow).
 
 Two scheduled jobs:
-  • monthly  — discover new races via events/search (rmsprodapi.nyrr.org).
-               NOTE: the Haku widget / nyrr.org itself sit behind Queue-it bot
-               protection that 403s/redirects server-to-server requests no
-               matter the API key, so it can't be the discovery source here —
-               events/search is the only endpoint that actually works
-               unattended, at the cost of shorter lead time (it only lists a
-               race once NYRR posts it toward results, not months ahead).
-  • weekly   — the "expensive" pipeline: promote past upcoming events, load
-               finisher data for every Pending past event (sequential, reusing
-               the tested sync_worker), then reconcile slug-coded event codes.
+  • weekly discovery — events/search (races whose results just posted) plus
+               the public events.nyrr.org Haku event pages (races announced
+               but not yet run; see nyrr_haku_upcoming). www.nyrr.org itself
+               is behind Queue-it and the old Haku widget endpoint is dead.
+  • weekly   — the "expensive" pipeline: promote past upcoming events,
+               reconcile slug-coded event codes, then load finisher data for
+               every Pending past event (sequential, reusing sync_worker).
 
 Enable in production by setting env  ENABLE_NYRR_SCHEDULER=1  on the App
 Service. It is OFF by default so local dev and import tests never schedule.
@@ -60,14 +57,22 @@ _lock_fh = None  # kept open for process lifetime to hold the flock
 # ---------------------------------------------------------------------------
 
 def run_discovery():
-    """Monthly: discover new races via events/search."""
+    """Weekly: (1) events/search for races whose results just posted — adopts
+    any slug row for the same race; (2) public Haku event pages for races
+    announced but not yet run (the member calendar's only forward source).
+    Each step is independent: one failing must not skip the other."""
     from api_events_discovery import discover_current_events
+    from nyrr_haku_upcoming import discover_haku_upcoming
     logger.info("[scheduler] discovery start")
-    try:
-        result = discover_current_events()
-        logger.info("[scheduler] discovery done: %s", result)
-    except Exception:
-        logger.exception("[scheduler] discovery failed")
+    for label, step in (("events/search", discover_current_events),
+                        ("haku upcoming", discover_haku_upcoming)):
+        try:
+            result = step()
+            if isinstance(result, dict):
+                result = {k: v for k, v in result.items() if k != "races"}
+            logger.info("[scheduler] discovery %s done: %s", label, result)
+        except Exception:
+            logger.exception("[scheduler] discovery %s failed", label)
 
 
 def run_finisher_pipeline():
@@ -82,6 +87,17 @@ def run_finisher_pipeline():
             "UPDATE nyrr_events SET is_upcoming = 0 "
             "WHERE is_upcoming = 1 AND event_date IS NOT NULL AND event_date < CURDATE()"
         )
+
+        # 1b) Resolve slug-coded rows to canonical codes BEFORE loading — a
+        # slug row can't be loaded (results live under the canonical code), and
+        # loading first is what left the July slug rows in 'Error'.
+        try:
+            from sync_worker_reconcile import reconcile_slug_event_codes
+            rec = reconcile_slug_event_codes()
+            logger.info("[scheduler] reconcile: %s",
+                        {k: v for k, v in rec.items() if k != "details"})
+        except Exception:
+            logger.exception("[scheduler] reconcile step failed (non-fatal)")
 
         # 2) Load finisher data for every Pending, past-dated event (sequential).
         pending = query(
@@ -100,14 +116,6 @@ def run_finisher_pipeline():
             # Tier 4 fuzzy stays a separate on-demand background job).
             if loaded:
                 _automatch_one(ev["id"], ev["event_code"])
-
-        # 3) Resolve any slug-coded event codes now that results exist.
-        try:
-            from sync_worker_reconcile import reconcile_slug_event_codes
-            rec = reconcile_slug_event_codes()
-            logger.info("[scheduler] reconcile: %s", rec)
-        except Exception:
-            logger.exception("[scheduler] reconcile step failed (non-fatal)")
 
         logger.info("[scheduler] finisher pipeline done")
     except Exception:
