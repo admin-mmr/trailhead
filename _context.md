@@ -3,7 +3,7 @@ Changed: Local had no `AUTH_SECRET`/`JWT_SECRET` → every `/api/auth/*` 500'd (
 Status: verified `/api/auth/session` 200 locally. Only email+password works locally — Google/Microsoft buttons show but silently bounce (no client IDs in Keychain). Next: optional local Google OAuth.
 
 ### 11-30 UTC — Renewing members skip the Info step on `/join`
-Changed: Signed-in member whose record passes the form's validation goes Plan → Pay (Back → Plan; "Edit details" in the Renewing-as banner reopens the pre-filled form). Incomplete records (45 actives have blank Gender) land on the form with only the gaps flagged. Shared `validateInfo()` in `join/_components/shared.tsx`. Enroll call skipped for skippers (it was a no-op for unchanged renewals).
+Changed: Signed-in member whose record passes the form's validation goes Plan → Pay (Back → Plan; "Edit details" in the Renewing-as banner reopens the pre-filled form). Incomplete records (45 actives have blank Gender) land on the form with only the gaps flagged. Shared `validateInfo()` in `join/_components/shared.tsx`. Enroll call skipped for skippers (it was a no-op for unchanged renewals). Signed-out visitors (renewal emails link to plain `/join`) get a "Renewing? Sign in" banner → `/login?from=/join`.
 Status: 6 new jest tests, jest 1082 + tsc + build green; logged-out flow browser-checked. Logged-in NOT browser-checked — local dev has no `AUTH_SECRET` (MissingSecret 500). Next: verify on prod after deploy.
 
 ### 12-01 00:47 UTC — NYRR: M2026 marathon reloaded + 9 errored events cleaned up

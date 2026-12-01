@@ -40,6 +40,9 @@ export function useJoinFlow() {
 
   // Existing member data (pre-filled when renewing)
   const [existingMember, setExistingMember] = useState<Member | null>(null)
+  // True once the signed-in check has finished either way, so the
+  // "Renewing? Sign in" prompt never flashes at a member who IS signed in.
+  const [memberChecked, setMemberChecked] = useState(false)
 
   // On mount: silently check if the user is already logged in.
   // If yes, pre-fill the info form with data from the members table.
@@ -65,6 +68,7 @@ export function useJoinFlow() {
         }
       })
       .catch(() => { /* not logged in — no-op */ })
+      .finally(() => setMemberChecked(true))
   }, [])
 
   // Returning from a canceled Stripe Checkout (?canceled=1)
@@ -248,7 +252,7 @@ export function useJoinFlow() {
   return {
     lang, step, plan, setPlan, payMethod, setPayMethod, info, payForm, setPayForm,
     eventId, memberId, proofFile, setProofFile, fieldErrors, submitting, error,
-    fileRef, existingMember, stripeTestMode, zelleHandle, venmoHandle,
+    fileRef, existingMember, memberChecked, stripeTestMode, zelleHandle, venmoHandle,
     currentPlan, stepIndex, isRenewing, skippedInfo,
     handleInfoChange, handleInfoBlur, nextStep, prevStep, editInfo,
     handleInfoSubmit, handlePaymentSubmit, handleProofUpload,
