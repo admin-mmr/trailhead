@@ -1,0 +1,146 @@
+/**
+ * gala.ts — gala registration emails (bilingual)
+ *
+ *  - galaConfirmationEmailHtml  paid: who is registered, ticket vs contribution split
+ *  - galaResumeLinkEmailHtml    anonymous draft saved: link to come back and finish
+ *  - galaGuestNoticeEmailHtml   a member was registered as someone's guest
+ *
+ * Unlike the membership templates, every value here can come from an anonymous
+ * form (names typed by a non-member), so all of it goes through esc().
+ */
+
+import { wrap } from '../_layout'
+import { formatLongDate } from '../../date'
+
+export interface GalaEmailAttendee {
+  name:      string
+  priceType: 'member' | 'nonmember'
+  price:     number
+}
+
+export function esc(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+}
+
+const money = (n: number) => `$${n.toFixed(2)}`
+
+function testBanner(): string {
+  return `<div style="background:#fef3c7;border:1px solid #f59e0b;color:#92400e;padding:10px 14px;
+            border-radius:8px;margin:0 0 16px;font-size:13px;">
+            TEST MODE — no real money was charged. 测试模式 — 未实际扣款。</div>`
+}
+
+function button(href: string, label: string): string {
+  return `<a href="${esc(href)}" style="display:inline-block;background:#E86033;color:#fff;padding:10px 24px;
+            border-radius:99px;text-decoration:none;font-weight:600;font-size:14px;">${label}</a>`
+}
+
+export function galaConfirmationEmailHtml(params: {
+  firstName:   string
+  eventTitle:  string
+  eventDate:   string   // YYYY-MM-DD
+  orderId:     string
+  attendees:   GalaEmailAttendee[]
+  ticketTotal: number
+  donation:    number
+  total:       number
+  manageUrl:   string
+  isTopUp?:    boolean
+  testMode?:   boolean
+}): string {
+  const p = params
+  const rows = p.attendees.map(a => `
+    <tr>
+      <td style="padding:6px 0;">${esc(a.name)}</td>
+      <td style="padding:6px 0;color:#888;">${a.priceType === 'member' ? 'Member 会员' : 'Non-member 非会员'}</td>
+      <td style="padding:6px 0;text-align:right;">${money(a.price)}</td>
+    </tr>`).join('')
+
+  return wrap(esc(p.firstName), `
+    ${p.testMode ? testBanner() : ''}
+    <h2 style="color:#5c35a8;margin:0 0 8px;">
+      ${p.isTopUp ? 'Guests added' : 'You’re registered'}, ${esc(p.firstName)}!
+    </h2>
+    <p style="color:#555;margin:0 0 4px;">
+      ${esc(p.eventTitle)} — <strong>${formatLongDate(p.eventDate)}</strong>
+    </p>
+    <p style="color:#555;margin:0 0 20px;">
+      ${p.isTopUp ? '已为您追加以下来宾，付款已确认。' : '报名成功，付款已确认。以下是您的报名名单和收据。'}
+    </p>
+
+    <table style="width:100%;border-collapse:collapse;font-size:14px;">
+      ${rows}
+      <tr style="border-top:1px solid #eee;">
+        <td colspan="2" style="padding:8px 0;">Tickets 票款</td>
+        <td style="padding:8px 0;text-align:right;">${money(p.ticketTotal)}</td>
+      </tr>
+      ${p.donation > 0 ? `
+      <tr>
+        <td colspan="2" style="padding:6px 0;">Extra contribution 额外捐款</td>
+        <td style="padding:6px 0;text-align:right;">${money(p.donation)}</td>
+      </tr>` : ''}
+      <tr style="border-top:2px solid #5c35a8;font-weight:700;">
+        <td colspan="2" style="padding:8px 0;">Total paid 实付</td>
+        <td style="padding:8px 0;text-align:right;">${money(p.total)}</td>
+      </tr>
+    </table>
+
+    <p style="font-size:12px;color:#888;margin:16px 0;">
+      Tickets include dinner and are not a charitable contribution. ${p.donation > 0
+        ? `The extra contribution of ${money(p.donation)} is recorded separately as a donation.`
+        : ''}
+      票款包含晚宴，不属于捐款${p.donation > 0 ? `；额外的 ${money(p.donation)} 已单独登记为捐款` : ''}。
+    </p>
+
+    <p style="margin:20px 0;">${button(p.manageUrl, 'View or add guests 查看 / 追加来宾')}</p>
+    <p style="font-size:13px;color:#888;margin:0;">
+      Order 订单号: <strong style="font-family:monospace;">${esc(p.orderId)}</strong>
+    </p>
+  `)
+}
+
+export function galaResumeLinkEmailHtml(params: {
+  firstName:  string
+  eventTitle: string
+  resumeUrl:  string
+  deadline:   string   // YYYY-MM-DD
+}): string {
+  const p = params
+  return wrap(esc(p.firstName), `
+    <h2 style="color:#5c35a8;margin:0 0 8px;">Your registration is saved</h2>
+    <p style="color:#555;margin:0 0 8px;">
+      Your ${esc(p.eventTitle)} registration has been saved as a draft. <strong>It is not complete
+      until payment goes through</strong> — come back any time before
+      ${formatLongDate(p.deadline)} to finish.
+    </p>
+    <p style="color:#555;margin:0 0 20px;">
+      您的年会报名已保存为草稿。<strong>付款成功后才算报名完成</strong>，请在截止日期前随时回来继续填写。
+    </p>
+    <p style="margin:0 0 20px;">${button(p.resumeUrl, 'Continue registration 继续报名')}</p>
+    <p style="font-size:12px;color:#888;margin:0;">
+      This link opens your own registration — please don’t forward it.
+      此链接可直接打开您的报名，请勿转发。
+    </p>
+  `)
+}
+
+export function galaGuestNoticeEmailHtml(params: {
+  firstName:      string
+  registrantName: string
+  eventTitle:     string
+  eventDate:      string   // YYYY-MM-DD
+}): string {
+  const p = params
+  return wrap(esc(p.firstName), `
+    <h2 style="color:#5c35a8;margin:0 0 8px;">See you at the gala, ${esc(p.firstName)}!</h2>
+    <p style="color:#555;margin:0 0 8px;">
+      <strong>${esc(p.registrantName)}</strong> has registered and paid for you to attend
+      ${esc(p.eventTitle)} on <strong>${formatLongDate(p.eventDate)}</strong>.
+      You don’t need to register separately.
+    </p>
+    <p style="color:#555;margin:0;">
+      <strong>${esc(p.registrantName)}</strong> 已为您报名并付款参加年会，您无需重复报名。
+    </p>
+  `)
+}
