@@ -4,7 +4,7 @@ import type { Member } from '@/types'
 import {
   PLANS, STEP_ORDER,
   type Plan, type Step, type MemberInfo, type FieldErrors, type PayForm,
-  validateInfoField,
+  validateInfoField, validateInfo,
 } from './shared'
 
 // All state, effects, and submit handlers for the multi-step join/renew flow.
@@ -91,30 +91,52 @@ export function useJoinFlow() {
   const isRenewing = !!existingMember
 
   // ── Helpers ──────────────────────────────────────────────────────────────
-  function nextStep() {
-    setStep(STEP_ORDER[stepIndex + 1])
+  // Renewing members whose record already passes the form's validation skip
+  // the Info step — we have their details, so plan → payment directly. They
+  // can still reach the form via editInfo() ("Edit details" in the banner).
+  const [skippedInfo, setSkippedInfo] = useState(false)
+
+  function goTo(next: Step) {
+    setStep(next)
     setError('')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
+  function nextStep() {
+    if (step === 'plan' && isRenewing && memberId) {
+      const errors = validateInfo(info)
+      if (Object.keys(errors).length === 0) {
+        setSkippedInfo(true)
+        goTo('payment')
+        return
+      }
+      // Record is incomplete — show the form with only the missing fields flagged
+      setFieldErrors(errors)
+    }
+    goTo(STEP_ORDER[stepIndex + 1])
+  }
+
   function prevStep() {
+    if (step === 'payment' && skippedInfo) {
+      goTo('plan')
+      return
+    }
     if (stepIndex > 0) {
       setStep(STEP_ORDER[stepIndex - 1])
       setError('')
     }
   }
 
+  function editInfo() {
+    setSkippedInfo(false)
+    goTo('info')
+  }
+
   // ── Step 2: Enroll member → /api/members/enroll (assigns MemberID, saves to DB + Sheets)
   async function handleInfoSubmit(e: React.FormEvent) {
     e.preventDefault()
     // Run all field validations before submitting
-    const required: (keyof MemberInfo)[] = ['firstName', 'lastName', 'email', 'gender']
-    const all: (keyof MemberInfo)[] = [...required, 'phone', 'yearBorn']
-    const errors: FieldErrors = {}
-    for (const key of all) {
-      const err = validateInfoField(key, info[key])
-      if (err) errors[key] = err
-    }
+    const errors = validateInfo(info)
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors)
       return
@@ -227,8 +249,8 @@ export function useJoinFlow() {
     lang, step, plan, setPlan, payMethod, setPayMethod, info, payForm, setPayForm,
     eventId, memberId, proofFile, setProofFile, fieldErrors, submitting, error,
     fileRef, existingMember, stripeTestMode, zelleHandle, venmoHandle,
-    currentPlan, stepIndex, isRenewing,
-    handleInfoChange, handleInfoBlur, nextStep, prevStep,
+    currentPlan, stepIndex, isRenewing, skippedInfo,
+    handleInfoChange, handleInfoBlur, nextStep, prevStep, editInfo,
     handleInfoSubmit, handlePaymentSubmit, handleProofUpload,
   }
 }

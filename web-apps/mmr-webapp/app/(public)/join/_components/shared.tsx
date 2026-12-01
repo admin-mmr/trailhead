@@ -59,6 +59,22 @@ export function validateInfoField(key: keyof MemberInfo, value: string): string 
   }
 }
 
+// Fields checked before a renewing member may skip the Info step. Same rules
+// as the form, so a record that would fail the form (e.g. 45 active members
+// have an empty Gender) still lands on the form with the error showing.
+export const INFO_FIELDS_TO_VALIDATE: (keyof MemberInfo)[] = [
+  'firstName', 'lastName', 'email', 'gender', 'phone', 'yearBorn',
+]
+
+export function validateInfo(info: MemberInfo): FieldErrors {
+  const errors: FieldErrors = {}
+  for (const key of INFO_FIELDS_TO_VALIDATE) {
+    const err = validateInfoField(key, info[key])
+    if (err) errors[key] = err
+  }
+  return errors
+}
+
 export const PLANS: Record<Plan, PlanInfo> = {
   individual: {
     label: 'Individual Membership',
