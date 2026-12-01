@@ -47,6 +47,12 @@ export default function JoinPage() {
                 {' · '}{existingMember.email}
               </p>
             </div>
+            {step === 'payment' && f.skippedInfo && (
+              <button type="button" onClick={f.editInfo}
+                className="ml-auto text-sm font-medium text-brand-crimson hover:underline whitespace-nowrap">
+                {lang === 'zh' ? '修改资料' : 'Edit details'}
+              </button>
+            )}
           </div>
         )}
 

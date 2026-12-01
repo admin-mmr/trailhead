@@ -1,0 +1,85 @@
+/**
+ * Renewing members whose record already passes the Info form's validation go
+ * straight from Plan to Payment; incomplete records still land on the form.
+ */
+import { renderHook, act, waitFor } from '@testing-library/react'
+import { useJoinFlow } from '@/app/(public)/join/_components/useJoinFlow'
+import { validateInfo, type MemberInfo } from '@/app/(public)/join/_components/shared'
+
+jest.mock('@/lib/i18n/context', () => ({ useLang: () => ({ lang: 'en' }) }))
+
+const COMPLETE = {
+  memberId: 'A0123', firstName: 'Jane', lastName: 'Runner', email: 'jane@example.com',
+  phone: '212-555-0100', gender: 'Female', yearBorn: 1985, status: 'active',
+}
+
+function mockMe(member: object | null) {
+  global.fetch = jest.fn((url: string) => {
+    if (url === '/api/members/me') {
+      return Promise.resolve(member
+        ? { ok: true, json: () => Promise.resolve({ ok: true, data: member }) }
+        : { ok: false, json: () => Promise.resolve({ ok: false }) })
+    }
+    return Promise.resolve({ ok: true, json: () => Promise.resolve({ testMode: false }) })
+  }) as unknown as typeof fetch
+}
+
+beforeAll(() => { window.scrollTo = jest.fn() })
+
+describe('validateInfo', () => {
+  const base: MemberInfo = {
+    firstName: 'Jane', lastName: 'Runner', email: 'jane@example.com', phone: '',
+    wechatId: '', district: '', gender: 'Female', yearBorn: '', nyrrRunnerName: '',
+  }
+  it('accepts a complete record (optional fields blank)', () => {
+    expect(validateInfo(base)).toEqual({})
+  })
+  it('flags a blank gender — 45 active members have one', () => {
+    expect(Object.keys(validateInfo({ ...base, gender: '' }))).toEqual(['gender'])
+  })
+})
+
+describe('useJoinFlow — renewing member', () => {
+  it('skips Info: plan → payment, Back returns to plan', async () => {
+    mockMe(COMPLETE)
+    const { result } = renderHook(() => useJoinFlow())
+    await waitFor(() => expect(result.current.isRenewing).toBe(true))
+    await waitFor(() => expect(result.current.memberId).toBe('A0123'))
+
+    act(() => result.current.nextStep())
+    expect(result.current.step).toBe('payment')
+    expect(result.current.skippedInfo).toBe(true)
+
+    act(() => result.current.prevStep())
+    expect(result.current.step).toBe('plan')
+  })
+
+  it('"Edit details" opens the pre-filled form', async () => {
+    mockMe(COMPLETE)
+    const { result } = renderHook(() => useJoinFlow())
+    await waitFor(() => expect(result.current.memberId).toBe('A0123'))
+    act(() => result.current.nextStep())
+    act(() => result.current.editInfo())
+    expect(result.current.step).toBe('info')
+    expect(result.current.skippedInfo).toBe(false)
+    expect(result.current.info.firstName).toBe('Jane')
+  })
+
+  it('incomplete record lands on Info with only the missing field flagged', async () => {
+    mockMe({ ...COMPLETE, gender: '' })
+    const { result } = renderHook(() => useJoinFlow())
+    await waitFor(() => expect(result.current.memberId).toBe('A0123'))
+    act(() => result.current.nextStep())
+    expect(result.current.step).toBe('info')
+    expect(Object.keys(result.current.fieldErrors)).toEqual(['gender'])
+  })
+
+  it('new (logged-out) visitor still gets the Info form', async () => {
+    mockMe(null)
+    const { result } = renderHook(() => useJoinFlow())
+    await waitFor(() => expect(global.fetch).toHaveBeenCalled())
+    act(() => result.current.nextStep())
+    expect(result.current.step).toBe('info')
+    expect(result.current.fieldErrors).toEqual({})
+  })
+})
