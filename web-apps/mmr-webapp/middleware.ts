@@ -14,13 +14,33 @@
 // with a renewal CTA rather than a confusing login screen.
 // ============================================================
 
-import { NextRequest, NextResponse } from 'next/server'
+import { NextRequest, NextResponse, type NextFetchEvent } from 'next/server'
 import { jwtVerify }                  from 'jose'
 import { getRequiredTier }            from '@/lib/access'
+import { trackTrace }                 from '@/lib/telemetry'
 
 const SECRET = new TextEncoder().encode(process.env.JWT_SECRET!)
 
-export async function middleware(req: NextRequest) {
+// ── Rejection diagnostics (12-01) ─────────────────────────────────────────────
+// Prod middleware was bouncing signed-in members to /login while server
+// components accepted the same cookie. These codes say WHY a request was
+// rejected — never a cookie, token or secret value. They go to App Insights AND
+// onto the redirect as ?why= (the redirect works even if this runtime cannot
+// see APPLICATIONINSIGHTS_CONNECTION_STRING, which is itself a suspect).
+export type RejectReason =
+  | 'no_cookie'          // no mmr_session cookie reached middleware
+  | 'secret_missing'     // JWT_SECRET is unset in the middleware runtime
+  | `verify_${string}`   // jose rejected the token: verify_ERR_JWT_EXPIRED etc.
+
+export function rejectReason(hasToken: boolean, err?: unknown): RejectReason {
+  if (!hasToken) return 'no_cookie'
+  if (!process.env.JWT_SECRET) return 'secret_missing'
+  const code = (err as { code?: unknown } | undefined)?.code
+  const name = err instanceof Error ? err.name : 'unknown'
+  return `verify_${typeof code === 'string' ? code : name}`
+}
+
+export async function middleware(req: NextRequest, event?: NextFetchEvent) {
   const { pathname } = req.nextUrl
   const tier = getRequiredTier(pathname)
 
@@ -34,7 +54,7 @@ export async function middleware(req: NextRequest) {
   }
 
   const token = req.cookies.get('mmr_session')?.value
-  if (!token) return toLogin(req)
+  if (!token) return reject(req, rejectReason(false), event)
 
   try {
     const { payload } = await jwtVerify(token, SECRET)
@@ -48,14 +68,30 @@ export async function middleware(req: NextRequest) {
     }
 
     return NextResponse.next({ request: { headers: requestHeaders } })
-  } catch {
-    return toLogin(req)
+  } catch (err) {
+    return reject(req, rejectReason(true, err), event)
   }
 }
 
-function toLogin(req: NextRequest): NextResponse {
+function reject(req: NextRequest, why: RejectReason, event?: NextFetchEvent): NextResponse {
+  const cookieHeader = req.headers.get('cookie') ?? ''
+  const sent = trackTrace('middleware rejected session', {
+    why,
+    path: req.nextUrl.pathname,
+    // Counts and lengths only — enough to spot a duplicated or truncated cookie
+    sessionCookieCount: String((cookieHeader.match(/(?:^|;\s*)mmr_session=/g) ?? []).length),
+    cookieHeaderLength: String(cookieHeader.length),
+    tokenLength: String(req.cookies.get('mmr_session')?.value.length ?? 0),
+    jwtSecretLength: String(process.env.JWT_SECRET?.length ?? 0),
+  }, 2 /* Warning */)
+  event?.waitUntil?.(sent)
+  return toLogin(req, why)
+}
+
+function toLogin(req: NextRequest, why: RejectReason): NextResponse {
   const url = new URL('/login', req.url)
   url.searchParams.set('from', req.nextUrl.pathname)
+  url.searchParams.set('why', why)
   return NextResponse.redirect(url)
 }
 

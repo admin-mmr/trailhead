@@ -270,3 +270,44 @@ describe('x-pathname header on pass-through', () => {
     expect(xPathname()).toBe('/portal/profile')
   })
 })
+
+// ── Rejection diagnostics (?why=) ────────────────────────────────────────────
+
+describe('rejection reason on the /login redirect', () => {
+  const { rejectReason } = require('@/middleware') as typeof import('@/middleware')
+
+  it('no cookie → why=no_cookie', async () => {
+    await middleware(makeReq('/portal'))
+    expect(new URL(redirectUrl()!).searchParams.get('why')).toBe('no_cookie')
+  })
+
+  it('verify failure → why=verify_<error>', async () => {
+    mockVerifyThrows = true
+    await middleware(makeReq('/portal', 'bad-token'))
+    expect(new URL(redirectUrl()!).searchParams.get('why')).toBe('verify_Error')
+  })
+
+  it('prefers jose error codes (e.g. expired vs bad signature)', () => {
+    const expired = Object.assign(new Error('exp'), { code: 'ERR_JWT_EXPIRED' })
+    const badSig  = Object.assign(new Error('sig'), { code: 'ERR_JWS_SIGNATURE_VERIFICATION_FAILED' })
+    expect(rejectReason(true, expired)).toBe('verify_ERR_JWT_EXPIRED')
+    expect(rejectReason(true, badSig)).toBe('verify_ERR_JWS_SIGNATURE_VERIFICATION_FAILED')
+  })
+
+  it('flags a JWT_SECRET missing from the middleware runtime', () => {
+    delete process.env.JWT_SECRET
+    expect(rejectReason(true, new Error('x'))).toBe('secret_missing')
+  })
+
+  it('never puts the token value in the redirect', async () => {
+    mockVerifyThrows = true
+    await middleware(makeReq('/portal', 'SECRET-TOKEN-VALUE'))
+    expect(redirectUrl()).not.toContain('SECRET-TOKEN-VALUE')
+  })
+
+  it('a successful session gets no why param (passes through)', async () => {
+    mockPayload = { memberId: 'A0001', status: 'active' }
+    await middleware(makeReq('/portal', 'valid-token'))
+    expect(passedThrough()).toBe(true)
+  })
+})
