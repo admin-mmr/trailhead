@@ -2,8 +2,8 @@ import { useState, useRef, useEffect } from 'react'
 import { useLang } from '@/lib/i18n/context'
 import type { Member } from '@/types'
 import {
-  PLANS, STEP_ORDER,
-  type Plan, type Step, type MemberInfo, type FieldErrors, type PayForm,
+  PLANS, STEP_ORDER, PAY_METHODS,
+  type Plan, type Step, type MemberInfo, type FieldErrors, type PayForm, type PayMethod,
   validateInfoField, validateInfo,
 } from './shared'
 
@@ -13,7 +13,7 @@ export function useJoinFlow() {
   const { lang } = useLang()
   const [step, setStep] = useState<Step>('plan')
   const [plan, setPlan] = useState<Plan>('individual')
-  const [payMethod, setPayMethod] = useState<'card' | 'zelle' | 'venmo'>('card')
+  const [payMethod, setPayMethod] = useState<PayMethod>(PAY_METHODS[0])
   const [info, setInfo] = useState<MemberInfo>({
     firstName: '', lastName: '', email: '', phone: '',
     wechatId: '', district: '', gender: '', yearBorn: '', nyrrRunnerName: '',
