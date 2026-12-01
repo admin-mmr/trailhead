@@ -6,6 +6,9 @@ import { pool } from '@/lib/db/connection'
 import { getStripe } from '@/lib/stripe'
 import { getMembershipPrice, MEMBERSHIP_PRICING } from '@/lib/db/config'
 import { sendFulfillmentEmail } from '@/lib/payments/fulfillment-email'
+import { GALA_METADATA_KIND, fulfillGalaOrder } from '@/lib/db/gala'
+import { sendGalaPaidEmails } from '@/lib/gala/notify'
+import { trackException } from '@/lib/telemetry'
 
 // ── POST /api/payments/stripe/webhook ───────────────────────────────────────
 // Unauthenticated by design — requests are verified via the Stripe signature.
@@ -16,6 +19,8 @@ import { sendFulfillmentEmail } from '@/lib/payments/fulfillment-email'
 //   3. INSERT a gmail_transactions ledger row (TransactionNumber = PaymentIntent id)
 //   4. CALL sp_link_transaction → payments row → triggers activate member,
 //      approve submission, and sync notes back to the ledger row
+//      (gala orders, metadata.paymentType='Gala': fulfillGalaOrder instead —
+//      ticket + optional Donation rows against the same ledger row)
 // Steps run in one DB transaction: any failure rolls everything back
 // (including the idempotency row) so a Stripe retry starts clean.
 export async function POST(req: NextRequest) {
@@ -63,6 +68,7 @@ export async function POST(req: NextRequest) {
   const amount       = amountCents / 100
   const payerName    = session.customer_details?.name ?? null
   const payerEmail   = session.customer_details?.email ?? null
+  const galaOrderId  = paymentType === GALA_METADATA_KIND ? (session.metadata?.galaOrderId || null) : null
 
   // ── Test-mode gate ────────────────────────────────────────────────────────
   // Test events never touch the ledger unless explicitly allowed (pilot flag).
@@ -88,7 +94,7 @@ export async function POST(req: NextRequest) {
   // Mode is stamped on every row so test and live money can never be confused:
   // PaymentMethod carries it to all admin panels; the memo makes it obvious in-line.
   const paymentMethodLabel = livemode ? 'Stripe' : 'Stripe (TEST)'
-  const memo = [livemode ? null : 'TEST —', memberId, paymentType, 'via Stripe Checkout']
+  const memo = [livemode ? null : 'TEST —', memberId, paymentType, galaOrderId, 'via Stripe Checkout']
     .filter(Boolean).join(' ')
 
   const conn = await pool.getConnection()
@@ -113,7 +119,17 @@ export async function POST(req: NextRequest) {
     )
 
     // 3. Payment via the standard proc (validates tx + member, fires all triggers)
-    if (memberId) {
+    if (paymentType === GALA_METADATA_KIND) {
+      // Gala: the order id was created before payment and rides in metadata,
+      // so the charge is booked against that exact order — no reconciliation.
+      const res = await fulfillGalaOrder(conn, {
+        orderId:         galaOrderId ?? '',
+        sessionId:       session.id,
+        paymentIntentId,
+        amountCents,
+      })
+      if (!res.ok) throw new GalaRejection(res.reason)
+    } else if (memberId) {
       await conn.query(
         'CALL sp_link_transaction(?, ?, ?, ?, ?)',
         [paymentIntentId, memberId, paymentType, amount, submissionId]
@@ -133,6 +149,14 @@ export async function POST(req: NextRequest) {
     await conn.commit()
   } catch (err: any) {
     await conn.rollback()
+    if (err instanceof GalaRejection) {
+      // A retry cannot fix this (unknown order, foreign session, wrong amount).
+      // Money was taken, so make it loud: record it and log for the admin.
+      console.error(`[stripe/webhook] Gala order ${galaOrderId} not booked: ${err.reason} (event ${event.id}, ${paymentIntentId})`)
+      void trackException(err, { source: 'stripe-webhook-gala', orderId: galaOrderId ?? 'none', paymentIntentId })
+      await recordRejectedEvent(event.id, paymentIntentId, `gala_${err.reason}`, payloadHash, livemode)
+      return NextResponse.json({ received: true, rejected: `gala_${err.reason}` })
+    }
     if (err?.code === 'ER_DUP_ENTRY') {
       // Stripe retried an event we already recorded — done
       return NextResponse.json({ received: true, duplicate: true })
@@ -147,6 +171,11 @@ export async function POST(req: NextRequest) {
   // 4. Confirmation email — after the commit, so the member row already shows
   // the trigger cascade (active + expiration). Never throws; a mail failure
   // must not make us return non-2xx and have Stripe retry a banked payment.
+  if (paymentType === GALA_METADATA_KIND && galaOrderId) {
+    await sendGalaPaidEmails(galaOrderId, livemode)
+    return NextResponse.json({ received: true })
+  }
+
   await sendFulfillmentEmail({
     memberId,
     paymentType,
@@ -215,5 +244,12 @@ async function recordRejectedEvent(
     }
   } catch (err) {
     console.error('[stripe/webhook] recordRejectedEvent failed:', err)
+  }
+}
+
+/** A gala payment that cannot be booked; rolls the transaction back. */
+class GalaRejection extends Error {
+  constructor(readonly reason: string) {
+    super(`gala rejection: ${reason}`)
   }
 }

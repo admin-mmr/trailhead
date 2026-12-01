@@ -1,0 +1,116 @@
+/**
+ * Gala pricing + member checks + request validation.
+ * The price shown on the page, the checkout total and the webhook's expected
+ * amount all come from cartTotals(), so it must be exact to the cent.
+ */
+
+jest.mock('@/lib/db/connection', () => ({ pool: { execute: jest.fn(), getConnection: jest.fn() } }))
+jest.mock('@/lib/auth/session', () => ({ getSession: jest.fn() }))
+jest.mock('next/server', () => ({ NextResponse: { json: jest.fn((body: unknown, init?: { status?: number }) => ({ status: init?.status ?? 200, body })) } }))
+
+import { cartTotals, priceFor, toCents } from '@/lib/gala-shared'
+import { checkMembers } from '@/lib/db/gala/members'
+import { CartSchema, getCaller, withGala } from '@/lib/gala/route-helpers'
+import { GalaError } from '@/lib/db/gala/types'
+import { pool } from '@/lib/db/connection'
+import { getSession } from '@/lib/auth/session'
+import { getRequiredTier } from '@/lib/access'
+
+const prices = { member: 60, nonmember: 70 }
+
+describe('priceFor / cartTotals', () => {
+  it('only a verified member gets the member price', () => {
+    expect(priceFor('member', prices)).toEqual({ priceType: 'member', price: 60 })
+    for (const c of ['nonmember', 'unverified', 'inactive'] as const) {
+      expect(priceFor(c, prices)).toEqual({ priceType: 'nonmember', price: 70 })
+    }
+  })
+
+  it('sums tickets and donation exactly, in cents', () => {
+    const t = cartTotals([priceFor('member', prices), priceFor('member', prices), priceFor('unverified', prices)], 25.1)
+    expect(t).toEqual({ memberCount: 2, nonmemberCount: 1, ticketTotal: 190, total: 215.1 })
+    expect(toCents(t.total)).toBe(21510)
+  })
+
+  it('ignores a negative donation', () => {
+    expect(cartTotals([priceFor('member', prices)], -5).total).toBe(60)
+  })
+})
+
+describe('checkMembers', () => {
+  const execute = pool.execute as jest.Mock
+  beforeEach(() => execute.mockReset())
+
+  it('classifies member / unverified / inactive / nonmember with one query', async () => {
+    execute.mockResolvedValueOnce([[
+      { MemberID: 'A0001', LastName: 'Chen',  Status: 'active' },
+      { MemberID: 'A0002', LastName: 'Wang',  Status: 'inactive' },
+      { MemberID: 'A0003', LastName: 'Li',    Status: 'lifetime' },
+    ]])
+    const r = await checkMembers([
+      { memberId: ' a0001 ', lastName: 'CHEN' },   // case/space-insensitive
+      { memberId: 'A0001', lastName: 'Zhang' },    // wrong last name
+      { memberId: 'A0002', lastName: 'Wang' },     // lapsed
+      { memberId: 'A0003', lastName: 'li' },       // lifetime counts as member
+      { memberId: '', lastName: 'Guest' },         // no ID
+      { memberId: 'A9999', lastName: 'Nobody' },   // unknown ID
+    ])
+    expect(r.map(x => x.check)).toEqual(['member', 'unverified', 'inactive', 'member', 'nonmember', 'unverified'])
+    expect(r[0].memberId).toBe('A0001')
+    expect(r[1].memberId).toBeNull()              // a failed check never stores the ID
+    expect(execute).toHaveBeenCalledTimes(1)
+    expect(execute.mock.calls[0][0]).not.toMatch(/LOWER|TRIM/) // keep the index
+  })
+
+  it('skips the query when nobody gave an ID', async () => {
+    const r = await checkMembers([{ memberId: null, lastName: 'X' }])
+    expect(r[0].check).toBe('nonmember')
+    expect(execute).not.toHaveBeenCalled()
+  })
+})
+
+describe('CartSchema', () => {
+  const base = { firstName: 'Wei', lastName: 'Chen', email: 'w@example.com', guests: [], donation: 0 }
+  it('accepts a minimal cart', () => expect(CartSchema.safeParse(base).success).toBe(true))
+  it('rejects negative, sub-cent and oversized donations', () => {
+    for (const donation of [-1, 10.005, 10001]) {
+      expect(CartSchema.safeParse({ ...base, donation }).success).toBe(false)
+    }
+  })
+  it('rejects an unknown team and a guest without a name', () => {
+    expect(CartSchema.safeParse({ ...base, team: 'mars' }).success).toBe(false)
+    expect(CartSchema.safeParse({ ...base, guests: [{ firstName: '', lastName: 'X' }] }).success).toBe(false)
+  })
+})
+
+describe('getCaller', () => {
+  const req = (token?: string) => ({ headers: { get: () => token ?? null } }) as unknown as Request
+  const session = getSession as jest.Mock
+
+  it('prefers the session over any token', async () => {
+    session.mockResolvedValueOnce({ memberId: 'A0001' })
+    expect(await getCaller(req('x'.repeat(43)))).toEqual({ memberId: 'A0001', token: null })
+  })
+  it('accepts only a well-formed token', async () => {
+    session.mockResolvedValue(null)
+    expect((await getCaller(req('a'.repeat(43)))).token).toBe('a'.repeat(43))
+    expect((await getCaller(req('short'))).token).toBeNull()
+    expect((await getCaller(req("a'; DROP TABLE x;--".padEnd(43, 'a')))).token).toBeNull()
+  })
+})
+
+describe('access', () => {
+  it('gala page and API are public (non-members register too)', () => {
+    expect(getRequiredTier('/gala/gala-2027')).toBe('public')
+    expect(getRequiredTier('/api/gala/gala-2027/cart')).toBe('public')
+  })
+})
+
+describe('withGala', () => {
+  it('returns the error in both languages plus its code', async () => {
+    const handler = withGala(async () => { throw new GalaError(409, { en: 'Only 2 seat(s) left.', zh: '名额不足，仅剩 2 个。' }, 'full') })
+    const res = (await handler()) as unknown as { status: number; body: Record<string, unknown> }
+    expect(res.status).toBe(409)
+    expect(res.body).toEqual({ ok: false, error: 'Only 2 seat(s) left.', errorZh: '名额不足，仅剩 2 个。', code: 'full' })
+  })
+})

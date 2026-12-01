@@ -6,6 +6,7 @@
  *  - payments.ts   — application received, payment rejected/expired, auto-match
  *  - family.ts     — family renewal, member added to family (whole-household mail)
  *  - auth.ts       — password reset
+ *  - gala.ts       — gala registration (confirmation, resume link, guest notice)
  *  - _layout.ts    — shared wrapper (`wrap`) + brand constants
  *
  * registry.ts lists every template with sample data, which powers the admin
@@ -38,3 +39,11 @@ export {
 } from './templates/family'
 
 export { passwordResetEmailHtml } from './templates/auth'
+
+export {
+  galaConfirmationEmailHtml,
+  galaResumeLinkEmailHtml,
+  galaGuestNoticeEmailHtml,
+  galaPayReminderEmailHtml,
+  type GalaEmailAttendee,
+} from './templates/gala'

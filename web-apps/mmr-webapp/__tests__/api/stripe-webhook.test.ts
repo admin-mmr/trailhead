@@ -25,6 +25,9 @@ jest.mock('@/lib/db/connection', () => ({
 }))
 jest.mock('@/lib/stripe', () => ({ getStripe: jest.fn() }))
 jest.mock('@/lib/payments/fulfillment-email', () => ({ sendFulfillmentEmail: jest.fn() }))
+jest.mock('@/lib/db/gala', () => ({ GALA_METADATA_KIND: 'Gala', fulfillGalaOrder: jest.fn() }))
+jest.mock('@/lib/gala/notify', () => ({ sendGalaPaidEmails: jest.fn() }))
+jest.mock('@/lib/telemetry', () => ({ trackException: jest.fn() }))
 jest.mock('@/lib/db/config', () => ({
   getMembershipPrice: jest.fn(),
   MEMBERSHIP_PRICING: {
@@ -332,5 +335,43 @@ describe('POST /api/payments/stripe/webhook — confirmation email', () => {
     const res = await post(makeReq())
     expect(res.status).toBe(500)
     expect(mockSendFulfillmentEmail).not.toHaveBeenCalled()
+  })
+})
+
+// ── Gala orders (metadata.paymentType = 'Gala') ─────────────────────────────
+
+describe('POST /api/payments/stripe/webhook — gala', () => {
+  const { fulfillGalaOrder } = jest.requireMock('@/lib/db/gala')
+  const { sendGalaPaidEmails } = jest.requireMock('@/lib/gala/notify')
+  const galaEvent = () => makeEvent({}, {
+    amount_total: 24000,
+    metadata: { paymentType: 'Gala', galaOrderId: 'GALA-AAAA2222', galaSlug: 'gala-2027', memberID: '' },
+  })
+
+  it('books the order inside the ledger transaction and sends gala mail, not membership mail', async () => {
+    constructEvent.mockReturnValue(galaEvent())
+    fulfillGalaOrder.mockResolvedValue({ ok: true, orderId: 'GALA-AAAA2222', alreadyPaid: false })
+    const res = await post(makeReq())
+    expect(res.status).toBe(200)
+    expect(fulfillGalaOrder).toHaveBeenCalledWith(conn, {
+      orderId: 'GALA-AAAA2222', sessionId: 'cs_test_001', paymentIntentId: 'pi_test_001', amountCents: 24000,
+    })
+    expect(conn.query).not.toHaveBeenCalled() // no sp_link_transaction for gala money
+    expect(conn.commit).toHaveBeenCalled()
+    expect(sendGalaPaidEmails).toHaveBeenCalledWith('GALA-AAAA2222', true)
+    expect(mockSendFulfillmentEmail).not.toHaveBeenCalled()
+  })
+
+  it('an unbookable gala payment rolls back, is recorded, and is acknowledged (no retry loop)', async () => {
+    constructEvent.mockReturnValue(galaEvent())
+    fulfillGalaOrder.mockResolvedValue({ ok: false, reason: 'amount_mismatch' })
+    const res = await post(makeReq())
+    expect(res.status).toBe(200)
+    expect(res.body.rejected).toBe('gala_amount_mismatch')
+    expect(conn.rollback).toHaveBeenCalled()
+    expect(conn.commit).not.toHaveBeenCalled()
+    expect(sendGalaPaidEmails).not.toHaveBeenCalled()
+    const audit = conn.execute.mock.calls.find(([sql]: [string]) => /ON DUPLICATE KEY UPDATE status/.test(sql))
+    expect(audit?.[1]).toContain('gala_amount_mismatch')
   })
 })
