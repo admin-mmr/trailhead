@@ -17,6 +17,7 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import { Suspense, useState, useEffect } from 'react'
 import Link                              from 'next/link'
 import type { Member }                   from '@/types'
+import { LogoutButton } from '@/components/auth/LogoutButton'
 
 // ── Inner component (reads searchParams) ────────────────────
 function InactiveContent() {
@@ -122,12 +123,9 @@ function InactiveContent() {
         <Link href="/" className="text-white/70 text-xs hover:text-white transition-colors">
           ← Home
         </Link>
-        <Link
-          href="/api/auth/logout"
-          className="text-white/60 text-xs hover:text-white transition-colors"
-        >
+        <LogoutButton className="text-white/60 text-xs hover:text-white transition-colors">
           Log out
-        </Link>
+        </LogoutButton>
       </div>
 
       <div className="flex-1 flex items-center justify-center px-4 py-8">

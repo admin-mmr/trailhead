@@ -9,6 +9,7 @@ import { useLang } from '@/lib/i18n/context'
 import NavLabel from './NavLabel'
 import { clsx } from 'clsx'
 import type { SessionUser } from '@/types'
+import { LogoutButton } from '@/components/auth/LogoutButton'
 
 const NAV_LINKS = [
   { href: '/',              keyEn: 'nav.home' as const },
@@ -165,12 +166,9 @@ export default function Navbar({
 
             {/* Logout (desktop) */}
             {isLoggedIn && (
-              <Link
-                href="/api/auth/logout"
-                className="text-sm text-white/50 hover:text-white transition-colors"
-              >
+              <LogoutButton className="text-sm text-white/50 hover:text-white transition-colors">
                 {T('nav.logout')}
-              </Link>
+              </LogoutButton>
             )}
 
             {/* Login button (desktop, not logged in) */}
@@ -255,9 +253,9 @@ export default function Navbar({
             })}
 
           {isLoggedIn ? (
-            <Link href="/api/auth/logout" className="text-sm text-white/50">
+            <LogoutButton className="text-sm text-white/50">
               {T('nav.logout')}
-            </Link>
+            </LogoutButton>
           ) : (
             <Link
               href="/login"
