@@ -31,7 +31,7 @@ export const PUT = withGala(async (req: Request, { params }: Ctx) => {
   if (body.error) return body.error
 
   const ev = await getGalaEvent(params.slug)
-  if (!isCartEditable(ev)) throw new GalaError(410, 'This event has already taken place.', 'event_over')
+  if (!isCartEditable(ev)) throw new GalaError(410, { en: 'This event has already taken place.', zh: '活动已经结束。' }, 'event_over')
   const caller = await getCaller(req)
 
   // Editing after "Pay" (e.g. back from Stripe): expire the session first.

@@ -101,7 +101,7 @@ export async function reopenCheckout(order: GalaOrderRow): Promise<void> {
     } catch {
       const s = await stripe.checkout.sessions.retrieve(order.stripeSessionId)
       if (s.status === 'complete') {
-        throw new GalaError(409, 'Your payment is being confirmed — please refresh in a minute.', 'payment_processing')
+        throw new GalaError(409, { en: 'Your payment is being confirmed — please refresh in a minute.', zh: '您的付款正在确认中，请一分钟后刷新页面。' }, 'payment_processing')
       }
       // already expired → fine to release
     }

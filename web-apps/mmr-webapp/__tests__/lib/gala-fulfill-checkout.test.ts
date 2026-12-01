@@ -9,6 +9,7 @@
 jest.mock('@/lib/db/connection', () => ({ pool: { execute: jest.fn(), getConnection: jest.fn() } }))
 
 import { fulfillGalaOrder } from '@/lib/db/gala/fulfill'
+import { assertTestEvent, completeTestOrder } from '@/lib/db/gala/test-run'
 import { beginCheckout } from '@/lib/db/gala/checkout'
 import { GalaError, type GalaEventRow } from '@/lib/db/gala/types'
 import { pool } from '@/lib/db/connection'
@@ -55,6 +56,12 @@ describe('fulfillGalaOrder', () => {
     expect(c.execute).toHaveBeenCalledTimes(1) // only the SELECT … FOR UPDATE
   })
 
+  it('refuses real money against a TEST-RUN event', async () => {
+    const c = conn({ ...ORDER, is_test: 1 })
+    expect(await fulfillGalaOrder(c, INPUT)).toEqual({ ok: false, reason: 'test_event' })
+    expect(c.execute).toHaveBeenCalledTimes(1)
+  })
+
   it('is a no-op for an order that is already paid', async () => {
     const c = conn({ ...ORDER, status: 'paid' })
     expect(await fulfillGalaOrder(c, INPUT)).toEqual({ ok: true, orderId: 'GALA-AAAA2222', alreadyPaid: true })
@@ -65,7 +72,7 @@ describe('fulfillGalaOrder', () => {
 describe('beginCheckout capacity', () => {
   const EV: GalaEventRow = {
     id: 1, slug: 'gala-2027', titleEn: 'Gala', titleZh: null, eventDate: '2999-02-13',
-    registrationDeadline: '2999-01-15', capacity: 250, memberPrice: 60, nonmemberPrice: 70, maxGuests: 6, status: 'open',
+    closesAt: '2999-01-16T04:59:59Z', capacity: 250, memberPrice: 60, nonmemberPrice: 70, maxGuests: 6, status: 'open', isTest: false,
   }
 
   it('throws code=full and rolls back when the hold would exceed capacity', async () => {
@@ -76,7 +83,7 @@ describe('beginCheckout capacity', () => {
     ;(pool.execute as jest.Mock).mockImplementation(async (sql: string) => {
       if (/FROM gala_orders/.test(sql)) return [[draft]]
       if (/FROM gala_attendees WHERE order_id/.test(sql)) {
-        return [[1, 2, 3].map(p => ({ position: p, is_registrant: p === 1 ? 1 : 0, first_name: 'X', last_name: 'Y',
+        return [[1, 2, 3].map(p => ({ position: p, is_registrant: p === 1 ? 1 : 0, first_name: `Guest${p}`, last_name: 'Y',
                                      member_id: null, price_type: 'nonmember', price: '70' }))]
       }
       return [[]]
@@ -94,5 +101,39 @@ describe('beginCheckout capacity', () => {
     expect(c.execute.mock.calls[0][0]).toMatch(/FOR UPDATE/)       // event row locked first
     expect(c.rollback).toHaveBeenCalled()
     expect(c.commit).not.toHaveBeenCalled()
+  })
+})
+
+describe('test runs', () => {
+  const REAL: GalaEventRow = {
+    id: 1, slug: 'gala-2027', titleEn: 'Gala', titleZh: null, eventDate: '2999-02-13',
+    closesAt: '2999-01-16T04:59:59Z', capacity: 250, memberPrice: 60, nonmemberPrice: 70, maxGuests: 6,
+    status: 'open', isTest: false,
+  }
+  const TEST: GalaEventRow = { ...REAL, id: 2, slug: 'gala-2027-test', isTest: true }
+
+  it('the simulated-payment path refuses a real event before touching the DB', async () => {
+    ;(pool.execute as jest.Mock).mockClear()
+    await expect(completeTestOrder(REAL, 'GALA-X')).rejects.toMatchObject({ status: 404, code: 'not_test' })
+    expect(() => assertTestEvent(REAL)).toThrow(GalaError)
+    expect(pool.execute).not.toHaveBeenCalled()
+  })
+
+  it('marks a test order paid with no payments rows, re-checking is_test in SQL', async () => {
+    ;(pool.execute as jest.Mock).mockReset().mockResolvedValue([{ affectedRows: 1 }])
+    expect(await completeTestOrder(TEST, 'GALA-X')).toBe(true)
+    const calls = (pool.execute as jest.Mock).mock.calls
+    expect(calls).toHaveLength(1)
+    expect(calls[0][0]).toMatch(/e\.is_test = 1/)
+    expect(calls[0][0]).not.toMatch(/payments|gmail_transactions/)
+    expect(calls[0][1]).toEqual(['TEST-NO-PAYMENT', 'GALA-X'])
+  })
+})
+
+describe('GalaError', () => {
+  it('carries both languages', () => {
+    const e = new GalaError(409, { en: 'Registration is closed.', zh: '报名已截止。' }, 'closed')
+    expect(e.message).toBe('Registration is closed.')
+    expect(e.zh).toBe('报名已截止。')
   })
 })

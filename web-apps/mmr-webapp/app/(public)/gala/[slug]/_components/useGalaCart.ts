@@ -30,9 +30,22 @@ function clearToken(slug: string) {
   try { window.localStorage.removeItem(galaTokenKey(slug)) } catch { /* ignore */ }
 }
 
-/** Server error payload → message + machine code, tolerating an HTML login redirect. */
-async function readJson(res: Response): Promise<{ ok?: boolean; error?: string; code?: string } & Partial<GalaCartResponse> & { url?: string }> {
-  try { return await res.json() } catch { return { ok: false, error: 'Unexpected response from the server.' } }
+/** A message in both languages; the page shows the one matching the site's language switch. */
+export interface GalaMessage { en: string; zh: string; code?: string }
+
+type ApiBody = { ok?: boolean; error?: string; errorZh?: string; code?: string } & Partial<GalaCartResponse> & { url?: string }
+
+/** Parse a response body, tolerating an HTML login redirect. */
+async function readJson(res: Response): Promise<ApiBody> {
+  try { return await res.json() } catch { return { ok: false } }
+}
+
+const NETWORK: GalaMessage = { en: 'Network error — please try again.', zh: '网络错误，请重试。' }
+
+/** Server error → bilingual message. Falls back to a generic pair (e.g. a 500 with English only). */
+function serverError(d: ApiBody, fallback: GalaMessage): GalaMessage {
+  if (d.error && d.errorZh) return { en: d.error, zh: d.errorZh, code: d.code }
+  return { ...fallback, code: d.code }
 }
 
 function formFromResponse(d: GalaCartResponse): CartForm {
@@ -63,8 +76,8 @@ export function useGalaCart(slug: string) {
   const [data, setData]       = useState<GalaCartResponse | null>(null)
   const [form, setForm]       = useState<CartForm>(EMPTY)
   const [loading, setLoading] = useState(true)
-  const [busy, setBusy]       = useState<null | 'save' | 'pay' | 'waitlist' | 'delete'>(null)
-  const [error, setError]     = useState<{ message: string; code?: string } | null>(null)
+  const [busy, setBusy]       = useState<null | 'save' | 'pay' | 'waitlist' | 'delete' | 'feedback'>(null)
+  const [error, setError]     = useState<GalaMessage | null>(null)
   const [notice, setNotice]   = useState<string | null>(null)
   const [dirty, setDirty]     = useState(false)
   const tokenRef = useRef<string | null>(null)
@@ -98,9 +111,9 @@ export function useGalaCart(slug: string) {
       .then(readJson)
       .then(d => {
         if (d.ok && d.event) apply(d as GalaCartResponse)
-        else setError({ message: d.error ?? 'Could not load the registration.', code: d.code })
+        else setError(serverError(d, { en: 'Could not load the registration.', zh: '无法加载报名信息。' }))
       })
-      .catch(() => setError({ message: 'Network error — please refresh.' }))
+      .catch(() => setError({ en: 'Network error — please refresh.', zh: '网络错误，请刷新页面。' }))
       .finally(() => setLoading(false))
   }, [slug, headers, apply])
 
@@ -123,29 +136,49 @@ export function useGalaCart(slug: string) {
     try {
       const res = await fetch(`/api/gala/${slug}/cart`, { method: 'PUT', headers: headers(), body: body() })
       const d = await readJson(res)
-      if (!res.ok || !d.ok) { setError({ message: d.error ?? 'Could not save.', code: d.code }); return false }
+      if (!res.ok || !d.ok) { setError(serverError(d, { en: 'Could not save.', zh: '保存失败。' })); return false }
       apply(d as GalaCartResponse)
       if (d.resumeToken) setNotice('link_sent')
       return true
     } catch {
-      setError({ message: 'Network error — your changes were not saved.' }); return false
+      setError({ en: 'Network error — your changes were not saved.', zh: '网络错误，修改未保存。' }); return false
     } finally { setBusy(null) }
   }, [slug, headers, body, apply])
 
-  /** Save (if needed), then open Stripe Checkout. */
+  /**
+   * Save (if needed), then pay. A real event opens Stripe Checkout; a TEST-RUN
+   * event calls /test-pay, which simulates payment and never touches Stripe.
+   */
   const pay = useCallback(async () => {
     if ((dirty || !data?.cart) && !(await save())) return
+    const isTest = data?.event.isTest === true
     setBusy('pay'); setError(null)
     try {
-      const res = await fetch(`/api/gala/${slug}/checkout`, { method: 'POST', headers: headers() })
+      const res = await fetch(`/api/gala/${slug}/${isTest ? 'test-pay' : 'checkout'}`, { method: 'POST', headers: headers() })
       const d = await readJson(res)
-      if (res.ok && d.ok && d.url) { window.location.href = d.url; return }
-      setError({ message: d.error ?? 'Could not start payment.', code: d.code })
+      if (res.ok && d.ok && isTest && d.event) { apply(d as GalaCartResponse); setNotice('test_paid') }
+      else if (res.ok && d.ok && d.url) { window.location.href = d.url; return }
+      else setError(serverError(d, { en: 'Could not start payment.', zh: '无法开始付款。' }))
     } catch {
-      setError({ message: 'Network error — please try again.' })
+      setError(NETWORK)
     }
     setBusy(null)
-  }, [dirty, data, save, slug, headers])
+  }, [dirty, data, save, slug, headers, apply])
+
+  /** TEST RUN only: send free-text feedback. Resolves true when stored. */
+  const sendFeedback = useCallback(async (message: string, name: string): Promise<boolean> => {
+    setBusy('feedback'); setError(null)
+    try {
+      const res = await fetch(`/api/gala/${slug}/feedback`, {
+        method: 'POST', headers: headers(), body: JSON.stringify({ message, name: name || null }),
+      })
+      const d = await readJson(res)
+      if (res.ok && d.ok) return true
+      setError(serverError(d, { en: 'Could not send feedback.', zh: '反馈发送失败。' }))
+    } catch { setError(NETWORK) }
+    finally { setBusy(null) }
+    return false
+  }, [slug, headers])
 
   const joinWaitlist = useCallback(async () => {
     setBusy('waitlist'); setError(null)
@@ -153,8 +186,8 @@ export function useGalaCart(slug: string) {
       const res = await fetch(`/api/gala/${slug}/waitlist`, { method: 'POST', headers: headers() })
       const d = await readJson(res)
       if (res.ok && d.ok) apply(d as GalaCartResponse)
-      else setError({ message: d.error ?? 'Could not join the waitlist.', code: d.code })
-    } catch { setError({ message: 'Network error — please try again.' }) }
+      else setError(serverError(d, { en: 'Could not join the waitlist.', zh: '无法加入候补名单。' }))
+    } catch { setError(NETWORK) }
     finally { setBusy(null) }
   }, [slug, headers, apply])
 
@@ -163,15 +196,15 @@ export function useGalaCart(slug: string) {
     try {
       const res = await fetch(`/api/gala/${slug}/cart`, { method: 'DELETE', headers: headers() })
       const d = await readJson(res)
-      if (!res.ok || !d.ok) { setError({ message: d.error ?? 'Could not delete.', code: d.code }); return }
+      if (!res.ok || !d.ok) { setError(serverError(d, { en: 'Could not delete.', zh: '删除失败。' })); return }
       const hadPaid = (data?.paidOrders.length ?? 0) > 0
       if (!hadPaid) { clearToken(slug); tokenRef.current = null }
       const reload = await fetch(`/api/gala/${slug}/cart`, { headers: headers(), cache: 'no-store' }).then(readJson)
       if (reload.ok && reload.event) apply(reload as GalaCartResponse)
-    } catch { setError({ message: 'Network error — please try again.' }) }
+    } catch { setError(NETWORK) }
     finally { setBusy(null) }
   }, [slug, headers, data, apply])
 
-  return { data, form, update, loading, busy, error, notice, dirty, save, pay, joinWaitlist, discard,
+  return { data, form, update, loading, busy, error, notice, dirty, save, pay, joinWaitlist, discard, sendFeedback,
            hasToken: () => tokenRef.current != null }
 }

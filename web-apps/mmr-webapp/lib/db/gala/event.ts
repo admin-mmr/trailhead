@@ -14,25 +14,26 @@ export function todayNY(now: Date = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(now)
 }
 
-const EVENT_COLUMNS = `
+export const EVENT_COLUMNS = `
   id, slug, title_en, title_zh,
   DATE_FORMAT(event_date, '%Y-%m-%d')            AS event_date,
-  DATE_FORMAT(registration_deadline, '%Y-%m-%d') AS registration_deadline,
-  capacity, member_price, nonmember_price, max_guests, status`
+  DATE_FORMAT(registration_closes_at, '%Y-%m-%dT%H:%i:%sZ') AS registration_closes_at,
+  capacity, member_price, nonmember_price, max_guests, status, is_test`
 
-function rowToEvent(r: RowDataPacket): GalaEventRow {
+export function rowToEvent(r: RowDataPacket): GalaEventRow {
   return {
     id:                   Number(r.id),
     slug:                 String(r.slug),
     titleEn:              String(r.title_en),
     titleZh:              r.title_zh ?? null,
     eventDate:            String(r.event_date),
-    registrationDeadline: String(r.registration_deadline),
+    closesAt:             String(r.registration_closes_at),
     capacity:             Number(r.capacity),
     memberPrice:          Number(r.member_price),
     nonmemberPrice:       Number(r.nonmember_price),
     maxGuests:            Number(r.max_guests),
     status:               r.status,
+    isTest:               Number(r.is_test) === 1,
   }
 }
 
@@ -43,7 +44,7 @@ export async function getGalaEvent(slug: string, db: Queryable = pool): Promise<
     [slug]
   )
   const ev = rows[0] ? rowToEvent(rows[0]) : null
-  if (!ev || ev.status === 'draft') throw new GalaError(404, 'Event not found')
+  if (!ev || ev.status === 'draft') throw new GalaError(404, { en: 'Event not found', zh: '找不到此活动。' })
   return ev
 }
 
@@ -76,9 +77,27 @@ export async function countSeatsTaken(
   return Number(rows[0]?.n ?? 0)
 }
 
-/** Registration accepts checkouts: open status and on/before the NY deadline. */
-export function isRegistrationOpen(ev: GalaEventRow, today: string = todayNY()): boolean {
-  return ev.status === 'open' && today <= ev.registrationDeadline
+/**
+ * New registrations are accepted: status 'open' and before the SOFT close.
+ * (status 'closed' is the HARD close.)
+ */
+export function isRegistrationOpen(ev: GalaEventRow, now: Date = new Date()): boolean {
+  return ev.status === 'open' && now.getTime() < Date.parse(ev.closesAt)
+}
+
+/**
+ * May this unpaid order still be edited and paid?
+ *   • registration open → yes
+ *   • after the SOFT close → only a draft created BEFORE the close (late
+ *     check-in), and only until the event day
+ *   • HARD close (status 'closed') or an expired order → never
+ */
+export function canPayOrder(
+  ev: GalaEventRow, order: { createdAt: string; status: string }, now: Date = new Date()
+): boolean {
+  if (ev.status !== 'open' || order.status === 'expired' || order.status === 'paid') return false
+  if (isRegistrationOpen(ev, now)) return true
+  return Date.parse(order.createdAt) < Date.parse(ev.closesAt) && todayNY(now) <= ev.eventDate
 }
 
 /** Carts can be edited until the event itself (drafts are kept until then). */
@@ -92,13 +111,15 @@ export function toPublicEvent(ev: GalaEventRow, seatsTaken: number): GalaEventPu
     titleEn:              ev.titleEn,
     titleZh:              ev.titleZh,
     eventDate:            ev.eventDate,
-    registrationDeadline: ev.registrationDeadline,
+    closesAt:             ev.closesAt,
     capacity:             ev.capacity,
     seatsLeft:            Math.max(0, ev.capacity - seatsTaken),
     memberPrice:          ev.memberPrice,
     nonmemberPrice:       ev.nonmemberPrice,
     maxGuests:            ev.maxGuests,
     registrationOpen:     isRegistrationOpen(ev),
+    hardClosed:           ev.status === 'closed',
+    isTest:               ev.isTest,
   }
 }
 

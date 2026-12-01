@@ -10,7 +10,7 @@
 // member and recomputes at checkout; the client figure is display-only.
 // ============================================================
 
-export type GalaOrderStatus = 'draft' | 'checkout' | 'paid' | 'waitlist' | 'cancelled'
+export type GalaOrderStatus = 'draft' | 'checkout' | 'paid' | 'waitlist' | 'expired' | 'cancelled'
 export type PriceType = 'member' | 'nonmember'
 
 /**
@@ -51,14 +51,19 @@ export interface GalaEventPublic {
   titleEn:              string
   titleZh:              string | null
   eventDate:            string   // YYYY-MM-DD
-  registrationDeadline: string   // YYYY-MM-DD, inclusive, New York time
+  /** SOFT close (UTC ISO). After it, only drafts created before it can still pay. */
+  closesAt:             string
   capacity:             number
   seatsLeft:            number
   memberPrice:          number
   nonmemberPrice:       number
   maxGuests:            number
-  /** status === 'open' and the deadline has not passed */
+  /** new registrations accepted: status 'open' and before closesAt */
   registrationOpen:     boolean
+  /** HARD close by an admin: nothing unpaid can be paid any more */
+  hardClosed:           boolean
+  /** TEST RUN: payment is simulated, nothing is charged, registrations are not real */
+  isTest:               boolean
 }
 
 export interface CartAttendeeInput {
@@ -94,6 +99,8 @@ export interface PricedAttendee {
 export interface GalaCartView {
   orderId:     string
   status:      GalaOrderStatus
+  /** this cart may still be paid (open, or a late check-in after a soft close) */
+  canPay:      boolean
   isTopUp:     boolean
   firstName:   string
   lastName:    string
@@ -130,6 +137,8 @@ export interface GalaCartResponse {
   me?:        { memberId: string; firstName: string; lastName: string; email: string; wechatId: string | null; active: boolean }
   cart:       GalaCartView | null
   paidOrders: GalaPaidOrderView[]
+  /** the caller had an unpaid registration that a hard close expired */
+  expiredOrder: boolean
   /** present only when this request created an anonymous cart */
   resumeToken?: string
 }

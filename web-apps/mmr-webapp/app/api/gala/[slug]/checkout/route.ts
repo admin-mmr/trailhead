@@ -3,7 +3,7 @@
 // cart, its URL is returned instead of creating a second hold.
 // 409 codes: closed | no_cart | already_registered | full | payment_processing
 import { NextResponse } from 'next/server'
-import { beginCheckout, findRegistration, getGalaEvent } from '@/lib/db/gala'
+import { GalaError, beginCheckout, findRegistration, getGalaEvent } from '@/lib/db/gala'
 import { getCaller, withGala } from '@/lib/gala/route-helpers'
 import { createGalaCheckoutSession, liveCheckoutUrl, reopenCheckout } from '@/lib/gala/stripe'
 
@@ -11,6 +11,10 @@ export const dynamic = 'force-dynamic'
 
 export const POST = withGala(async (req: Request, { params }: { params: { slug: string } }) => {
   const ev = await getGalaEvent(params.slug)
+  // A test-run event must never open Stripe (its pay step is /test-pay).
+  if (ev.isTest) {
+    throw new GalaError(409, { en: 'This is a test run — no real payment.', zh: '这是测试版，不进行真实付款。' }, 'test_event')
+  }
   const caller = await getCaller(req)
 
   const { openCart } = await findRegistration(ev.id, caller)

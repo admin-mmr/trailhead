@@ -4,6 +4,7 @@
  *  - galaConfirmationEmailHtml  paid: who is registered, ticket vs contribution split
  *  - galaResumeLinkEmailHtml    anonymous draft saved: link to come back and finish
  *  - galaGuestNoticeEmailHtml   a member was registered as someone's guest
+ *  - galaPayReminderEmailHtml   unpaid draft: pay to confirm (sent by an admin, e.g. on early close)
  *
  * Unlike the membership templates, every value here can come from an anonymous
  * form (names typed by a non-member), so all of it goes through esc().
@@ -11,6 +12,7 @@
 
 import { wrap } from '../_layout'
 import { formatLongDate } from '../../date'
+import { formatNY } from '../../gala-time'
 
 export interface GalaEmailAttendee {
   name:      string
@@ -28,7 +30,8 @@ const money = (n: number) => `$${n.toFixed(2)}`
 function testBanner(): string {
   return `<div style="background:#fef3c7;border:1px solid #f59e0b;color:#92400e;padding:10px 14px;
             border-radius:8px;margin:0 0 16px;font-size:13px;">
-            TEST MODE — no real money was charged. 测试模式 — 未实际扣款。</div>`
+            TEST — no real money was charged and this registration is not real.
+            测试 — 未实际扣款，此报名不生效。</div>`
 }
 
 function button(href: string, label: string): string {
@@ -104,18 +107,20 @@ export function galaResumeLinkEmailHtml(params: {
   firstName:  string
   eventTitle: string
   resumeUrl:  string
-  deadline:   string   // YYYY-MM-DD
+  closesAt:   string   // UTC ISO
+  testMode?:  boolean
 }): string {
   const p = params
   return wrap(esc(p.firstName), `
+    ${p.testMode ? testBanner() : ''}
     <h2 style="color:#5c35a8;margin:0 0 8px;">Your registration is saved</h2>
     <p style="color:#555;margin:0 0 8px;">
       Your ${esc(p.eventTitle)} registration has been saved as a draft. <strong>It is not complete
       until payment goes through</strong> — come back any time before
-      ${formatLongDate(p.deadline)} to finish.
+      ${formatNY(p.closesAt, 'en')} (New York time) to finish.
     </p>
     <p style="color:#555;margin:0 0 20px;">
-      您的年会报名已保存为草稿。<strong>付款成功后才算报名完成</strong>，请在截止日期前随时回来继续填写。
+      您的年会报名已保存为草稿。<strong>付款成功后才算报名完成</strong>，请在 ${formatNY(p.closesAt, 'zh')}（纽约时间）前随时回来继续填写。
     </p>
     <p style="margin:0 0 20px;">${button(p.resumeUrl, 'Continue registration 继续报名')}</p>
     <p style="font-size:12px;color:#888;margin:0;">
@@ -141,6 +146,46 @@ export function galaGuestNoticeEmailHtml(params: {
     </p>
     <p style="color:#555;margin:0;">
       <strong>${esc(p.registrantName)}</strong> 已为您报名并付款参加年会，您无需重复报名。
+    </p>
+  `)
+}
+
+export function galaPayReminderEmailHtml(params: {
+  firstName:   string
+  eventTitle:  string
+  eventDate:   string   // YYYY-MM-DD — late payment is accepted until this day
+  closesAt:    string   // UTC ISO — when registration closed / closes
+  closed:      boolean  // registration is already closed to new sign-ups
+  attendees:   string[]
+  resumeUrl:   string
+  testMode?:   boolean
+}): string {
+  const p = params
+  const list = p.attendees.length
+    ? `<ul style="margin:0 0 16px;padding-left:20px;color:#555;">${p.attendees.map(a => `<li>${esc(a)}</li>`).join('')}</ul>`
+    : ''
+  return wrap(esc(p.firstName), `
+    ${p.testMode ? testBanner() : ''}
+    <h2 style="color:#5c35a8;margin:0 0 8px;">Please pay to confirm your gala registration</h2>
+    <p style="color:#555;margin:0 0 8px;">
+      ${p.closed
+        ? `Registration for ${esc(p.eventTitle)} closed on ${formatNY(p.closesAt, 'en')} (New York time).
+           Because you started your registration before then, <strong>you can still finish it</strong> —
+           but it is <strong>not confirmed until you pay</strong>.`
+        : `Your ${esc(p.eventTitle)} registration is saved but <strong>not confirmed until you pay</strong>.
+           Registration closes ${formatNY(p.closesAt, 'en')} (New York time).`}
+      Please complete payment by ${formatLongDate(p.eventDate)}.
+    </p>
+    <p style="color:#555;margin:0 0 12px;">
+      ${p.closed
+        ? `年会报名已于 ${formatNY(p.closesAt, 'zh')}（纽约时间）截止。您在截止前已开始报名，<strong>仍可完成付款</strong>，但<strong>付款后才算报名成功</strong>。`
+        : `您的年会报名已保存，但<strong>付款后才算报名成功</strong>。报名将于 ${formatNY(p.closesAt, 'zh')}（纽约时间）截止。`}
+    </p>
+    ${list}
+    <p style="margin:20px 0;">${button(p.resumeUrl, 'Finish and pay 完成付款')}</p>
+    <p style="font-size:12px;color:#888;margin:0;">
+      If the event is full or registration is fully closed by the organizers, unpaid registrations cannot be completed.
+      如名额已满或主办方完全关闭报名，未付款的报名将无法完成。
     </p>
   `)
 }

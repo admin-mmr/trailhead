@@ -4,9 +4,10 @@
 // A "registration" is a ROOT order plus any top-up orders (parent_order_id =
 // root) created after the root was paid, for guests added later.
 //   • signed-in member → root = their earliest non-cancelled root order
-//   • anonymous        → root = the order whose resume_token_hash matches
+//   • anonymous        → root = the order a gala_order_tokens row points at
 // The caller's open cart is the root while it is unpaid, otherwise the open
-// top-up (if any). Only roots carry a token; top-ups are reached through it.
+// top-up (if any). Only roots carry tokens; top-ups are reached through them.
+// An 'expired' root (hard close) is reported but never reopened as a cart.
 // ============================================================
 
 import { createHash, randomBytes } from 'crypto'
@@ -35,12 +36,20 @@ export function newOrderId(): string {
   return `GALA-${s}`
 }
 
-const ORDER_COLUMNS = `
-  order_id, event_id, parent_order_id, owner_member_id, status,
-  first_name, last_name, email, wechat_id, team, donation_amount,
-  ticket_total, total, stripe_session_id, checkout_expires_at, paid_at, resume_email_sent_at`
+/** Order columns, optionally qualified with a table alias. Times come back as UTC ISO strings. */
+export function orderColumns(alias = ''): string {
+  const a = alias ? `${alias}.` : ''
+  const plain = ['order_id', 'event_id', 'parent_order_id', 'owner_member_id', 'status', 'first_name',
+    'last_name', 'email', 'wechat_id', 'team', 'donation_amount', 'ticket_total', 'total', 'stripe_session_id']
+  const times = ['checkout_expires_at', 'paid_at', 'created_at']
+  return [
+    ...plain.map(c => `${a}${c}`),
+    ...times.map(c => `DATE_FORMAT(${a}${c}, '%Y-%m-%dT%H:%i:%sZ') AS ${c}`),
+  ].join(', ')
+}
+const ORDER_COLUMNS = orderColumns()
 
-function rowToOrder(r: RowDataPacket): GalaOrderRow {
+export function rowToOrder(r: RowDataPacket): GalaOrderRow {
   return {
     orderId:           String(r.order_id),
     eventId:           Number(r.event_id),
@@ -58,7 +67,7 @@ function rowToOrder(r: RowDataPacket): GalaOrderRow {
     stripeSessionId:   r.stripe_session_id ?? null,
     checkoutExpiresAt: r.checkout_expires_at ?? null,
     paidAt:            r.paid_at ?? null,
-    resumeEmailSentAt: r.resume_email_sent_at ?? null,
+    createdAt:         String(r.created_at),
   }
 }
 
@@ -83,19 +92,35 @@ export async function getAttendees(orderId: string, db: Queryable = pool): Promi
   }))
 }
 
+/** Store a new link token for an order; returns the raw token (never stored). */
+export async function addOrderToken(
+  orderId: string, purpose: 'resume' | 'reminder', db: Queryable = pool
+): Promise<string> {
+  const token = newResumeToken()
+  await db.execute('INSERT INTO gala_order_tokens (token_hash, order_id, purpose) VALUES (?, ?, ?)',
+    [hashToken(token), orderId, purpose])
+  return token
+}
+
+// Paid first, then a live cart, then an expired one — so a member who was
+// expired by a hard close and registers again after a reopen sees the new cart.
+const ROOT_PRIORITY = `CASE o.status WHEN 'paid' THEN 0 WHEN 'expired' THEN 2 ELSE 1 END, o.created_at DESC`
+
 async function findRoot(eventId: number, caller: GalaCaller): Promise<GalaOrderRow | null> {
+  const cols = orderColumns('o')
   if (caller.memberId) {
     const [rows] = await pool.execute<RowDataPacket[]>(
-      `SELECT ${ORDER_COLUMNS} FROM gala_orders
-        WHERE event_id = ? AND owner_member_id = ? AND parent_order_id IS NULL AND status <> 'cancelled'
-        ORDER BY (status = 'paid') DESC, created_at ASC LIMIT 1`,
+      `SELECT ${cols} FROM gala_orders o
+        WHERE o.event_id = ? AND o.owner_member_id = ? AND o.parent_order_id IS NULL AND o.status <> 'cancelled'
+        ORDER BY ${ROOT_PRIORITY} LIMIT 1`,
       [eventId, caller.memberId])
     return rows[0] ? rowToOrder(rows[0]) : null
   }
   if (caller.token) {
     const [rows] = await pool.execute<RowDataPacket[]>(
-      `SELECT ${ORDER_COLUMNS} FROM gala_orders
-        WHERE event_id = ? AND resume_token_hash = ? AND status <> 'cancelled' LIMIT 1`,
+      `SELECT ${cols} FROM gala_orders o
+         JOIN gala_order_tokens t ON t.order_id = o.order_id
+        WHERE o.event_id = ? AND t.token_hash = ? AND o.status <> 'cancelled' LIMIT 1`,
       [eventId, hashToken(caller.token)])
     return rows[0] ? rowToOrder(rows[0]) : null
   }
@@ -106,12 +131,15 @@ export interface Registration {
   root:       GalaOrderRow | null
   openCart:   GalaOrderRow | null
   paidOrders: GalaOrderRow[]
+  /** an unpaid order of the caller's was expired by a hard close */
+  expired:    boolean
 }
 
 export async function findRegistration(eventId: number, caller: GalaCaller): Promise<Registration> {
   const root = await findRoot(eventId, caller)
-  if (!root) return { root: null, openCart: null, paidOrders: [] }
-  if (root.status !== 'paid') return { root, openCart: root, paidOrders: [] }
+  if (!root) return { root: null, openCart: null, paidOrders: [], expired: false }
+  if (root.status === 'expired') return { root, openCart: null, paidOrders: [], expired: true }
+  if (root.status !== 'paid') return { root, openCart: root, paidOrders: [], expired: false }
 
   const [rows] = await pool.execute<RowDataPacket[]>(
     `SELECT ${ORDER_COLUMNS} FROM gala_orders
@@ -119,7 +147,11 @@ export async function findRegistration(eventId: number, caller: GalaCaller): Pro
     [root.orderId])
   const children = rows.map(rowToOrder)
   const openCart = [...children].reverse().find(o => OPEN_STATUSES.includes(o.status)) ?? null
-  return { root, openCart, paidOrders: [root, ...children.filter(o => o.status === 'paid')] }
+  return {
+    root, openCart,
+    paidOrders: [root, ...children.filter(o => o.status === 'paid')],
+    expired: !openCart && children.some(o => o.status === 'expired'),
+  }
 }
 
 /** Stored price_type + member_id → what the page shows next to each attendee. */
@@ -131,12 +163,14 @@ function storedCheck(a: GalaAttendeeRow): MemberCheck {
 export function toCartView(
   order: GalaOrderRow,
   attendees: GalaAttendeeRow[],
-  checks?: MemberCheck[]
+  opts: { canPay: boolean; checks?: MemberCheck[] }
 ): GalaCartView {
+  const { checks } = opts
   const totals = cartTotals(attendees, order.donation)
   return {
     orderId:   order.orderId,
     status:    order.status,
+    canPay:    opts.canPay,
     isTopUp:   order.parentOrderId != null,
     firstName: order.firstName,
     lastName:  order.lastName,
@@ -157,7 +191,7 @@ export async function toPaidView(order: GalaOrderRow): Promise<GalaPaidOrderView
   const totals = cartTotals(attendees, order.donation)
   return {
     orderId:     order.orderId,
-    paidAt:      order.paidAt ? new Date(order.paidAt).toISOString() : null,
+    paidAt:      order.paidAt,
     isTopUp:     order.parentOrderId != null,
     firstName:   order.firstName,
     lastName:    order.lastName,

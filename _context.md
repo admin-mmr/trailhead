@@ -1,6 +1,6 @@
 ### 12-01 UTC — Gala registration with Stripe (cart → checkout → paid), replaces Google Form
 Changed: V041 (`gala_events`/`gala_orders`/`gala_attendees`, seed `gala-2027` $60/$70, cap 250, deadline 01-15), `/gala/[slug]` cart page + `/api/gala/[slug]/*`, webhook `paymentType='Gala'` branch → 'Gala Ticket' + 'Donation' payments rows, 3 bilingual emails. Club absorbs card fees; no Zelle/Venmo; no refunds.
-Status: tsc/lint/build + jest 1108 green. ⚠️ V041 NOT applied, so the page 404s and was NOT browser-checked. Next: apply V041 → test with a real card on prod → share link.
+Status: + bilingual errors, test-run mode (`gala-2027-test`, simulated pay, feedback), `/admin/gala` (status, orders, CSV, soft/hard close, reminders), one-person-once. tsc/lint/build + jest 1125 green. ⚠️ V041 NOT applied → NOT browser-checked. Next: apply V041 → volunteers test → one real-card test.
 
 ### 11-30 UTC — Local dev sign-in fixed (`start-dev.sh`)
 Changed: Local had no `AUTH_SECRET`/`JWT_SECRET` → every `/api/auth/*` 500'd (MissingSecret) and sign-in never stuck. `start-dev.sh` now loads them from Keychain (`MMR_LOCAL_AUTH_SECRET`, `MMR_LOCAL_JWT_SECRET`), generating random local-only values on first run.

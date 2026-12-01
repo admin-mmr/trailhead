@@ -29,7 +29,7 @@ export function SummaryPanel(props: {
   isTopUp: boolean
   signedIn: boolean
   meActive: boolean
-  busy: null | 'save' | 'pay' | 'waitlist' | 'delete'
+  busy: null | 'save' | 'pay' | 'waitlist' | 'delete' | 'feedback'
   onSave: () => void
   onPay: () => void
   onDiscard: () => void
@@ -80,11 +80,13 @@ export function SummaryPanel(props: {
       </p>
 
       <div className="mt-5 flex flex-col sm:flex-row gap-3">
-        <button type="button" onClick={props.onPay} disabled={!!busy || !ev.registrationOpen}
+        <button type="button" onClick={props.onPay} disabled={!!busy || (cart ? !cart.canPay : !ev.registrationOpen)}
           className="flex-1 inline-flex justify-center items-center gap-2 py-3 rounded-xl bg-brand-crimson text-white
                      font-semibold hover:opacity-90 disabled:opacity-50">
           {busy === 'pay' && <Loader2 className="h-4 w-4 animate-spin" />}
-          {t('Pay by card', '刷卡付款')} {money(totals.total)}
+          {ev.isTest
+            ? t(`Simulate payment (TEST — no charge) ${money(totals.total)}`, `模拟付款（测试，不扣款）${money(totals.total)}`)
+            : `${t('Pay by card', '刷卡付款')} ${money(totals.total)}`}
         </button>
         <button type="button" onClick={props.onSave} disabled={!!busy}
           className="inline-flex justify-center items-center gap-2 px-5 py-3 rounded-xl border border-lantern-line

@@ -10,7 +10,8 @@ jest.mock('next/server', () => ({ NextResponse: { json: jest.fn((body: unknown, 
 
 import { cartTotals, priceFor, toCents } from '@/lib/gala-shared'
 import { checkMembers } from '@/lib/db/gala/members'
-import { CartSchema, getCaller } from '@/lib/gala/route-helpers'
+import { CartSchema, getCaller, withGala } from '@/lib/gala/route-helpers'
+import { GalaError } from '@/lib/db/gala/types'
 import { pool } from '@/lib/db/connection'
 import { getSession } from '@/lib/auth/session'
 import { getRequiredTier } from '@/lib/access'
@@ -102,5 +103,14 @@ describe('access', () => {
   it('gala page and API are public (non-members register too)', () => {
     expect(getRequiredTier('/gala/gala-2027')).toBe('public')
     expect(getRequiredTier('/api/gala/gala-2027/cart')).toBe('public')
+  })
+})
+
+describe('withGala', () => {
+  it('returns the error in both languages plus its code', async () => {
+    const handler = withGala(async () => { throw new GalaError(409, { en: 'Only 2 seat(s) left.', zh: '名额不足，仅剩 2 个。' }, 'full') })
+    const res = (await handler()) as unknown as { status: number; body: Record<string, unknown> }
+    expect(res.status).toBe(409)
+    expect(res.body).toEqual({ ok: false, error: 'Only 2 seat(s) left.', errorZh: '名额不足，仅剩 2 个。', code: 'full' })
   })
 })

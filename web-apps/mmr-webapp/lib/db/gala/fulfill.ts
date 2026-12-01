@@ -27,12 +27,12 @@ export interface FulfillGalaInput {
 
 export type FulfillGalaResult =
   | { ok: true; orderId: string; alreadyPaid: boolean }
-  | { ok: false; reason: 'order_not_found' | 'session_mismatch' | 'amount_mismatch' }
+  | { ok: false; reason: 'order_not_found' | 'session_mismatch' | 'amount_mismatch' | 'test_event' }
 
 export async function fulfillGalaOrder(conn: PoolConnection, input: FulfillGalaInput): Promise<FulfillGalaResult> {
   const [rows] = await conn.execute<RowDataPacket[]>(
     `SELECT o.order_id, o.status, o.stripe_session_id, o.owner_member_id, o.ticket_total,
-            o.total, o.donation_amount, e.slug,
+            o.total, o.donation_amount, e.slug, e.is_test,
             (SELECT a.member_id FROM gala_attendees a
               WHERE a.order_id = o.order_id AND a.is_registrant = 1 LIMIT 1) AS registrant_member_id
        FROM gala_orders o JOIN gala_events e ON e.id = o.event_id
@@ -40,6 +40,8 @@ export async function fulfillGalaOrder(conn: PoolConnection, input: FulfillGalaI
     [input.orderId])
   const o = rows[0]
   if (!o) return { ok: false, reason: 'order_not_found' }
+  // Test-run events never open Stripe; real money must never book against one.
+  if (Number(o.is_test) === 1) return { ok: false, reason: 'test_event' }
   // Only the session this order handed out can pay for it — a stale or forged
   // metadata.galaOrderId on some other session is refused.
   if (o.stripe_session_id !== input.sessionId) return { ok: false, reason: 'session_mismatch' }

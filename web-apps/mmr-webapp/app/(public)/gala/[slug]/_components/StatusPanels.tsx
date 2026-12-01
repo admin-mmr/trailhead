@@ -6,8 +6,8 @@ import { Card, money } from './fields'
 
 type T = (en: string, zh: string) => string
 
-export function PaidOrders(props: { t: T; orders: GalaPaidOrderView[] }) {
-  const { t, orders } = props
+export function PaidOrders(props: { t: T; orders: GalaPaidOrderView[]; isTest?: boolean }) {
+  const { t, orders, isTest } = props
   if (!orders.length) return null
   const people = orders.flatMap(o => o.attendees)
   return (
@@ -15,7 +15,9 @@ export function PaidOrders(props: { t: T; orders: GalaPaidOrderView[] }) {
       <div className="flex items-start gap-3">
         <CheckCircle2 className="h-6 w-6 text-emerald-600 shrink-0" />
         <div className="flex-1">
-          <h2 className="text-lg font-semibold text-lantern-ink">{t('You’re registered!', '报名成功！')}</h2>
+          <h2 className="text-lg font-semibold text-lantern-ink">
+            {isTest ? t('Test registration done (not real, nothing charged)', '测试报名完成（不生效，未扣款）') : t('You’re registered!', '报名成功！')}
+          </h2>
           <p className="text-sm text-lantern-ink-soft mb-3">
             {t(`${people.length} attending. A confirmation email was sent.`, `共 ${people.length} 人出席，确认邮件已发送。`)}
           </p>

@@ -6,15 +6,21 @@
 
 import type { GalaOrderStatus, PriceType } from '@/lib/gala-shared'
 
-/** Carries an HTTP status so withApiHandler turns it into a JSON 4xx. */
+/**
+ * Carries an HTTP status so the route turns it into a JSON 4xx. Every message
+ * is written in both languages: the page shows `zh` or `en` to match the
+ * site's language switch. `message` is the English text (logs, tests).
+ */
 export class GalaError extends Error {
   status: number
   /** machine-readable reason the page can branch on (e.g. 'full', 'closed') */
   code?: string
-  constructor(status: number, message: string, code?: string) {
-    super(message)
+  zh: string
+  constructor(status: number, text: { en: string; zh: string }, code?: string) {
+    super(text.en)
     this.status = status
     this.code = code
+    this.zh = text.zh
   }
 }
 
@@ -24,12 +30,15 @@ export interface GalaEventRow {
   titleEn:              string
   titleZh:              string | null
   eventDate:            string
-  registrationDeadline: string
+  /** SOFT close, UTC ISO */
+  closesAt:             string
   capacity:             number
   memberPrice:          number
   nonmemberPrice:       number
   maxGuests:            number
   status:               'draft' | 'open' | 'closed'
+  /** rehearsal event: simulated payment, no money, everything marked TEST */
+  isTest:               boolean
 }
 
 export interface GalaOrderRow {
@@ -47,9 +56,10 @@ export interface GalaOrderRow {
   ticketTotal:       number | null
   total:             number | null
   stripeSessionId:   string | null
-  checkoutExpiresAt: Date | null
-  paidAt:            Date | null
-  resumeEmailSentAt: Date | null
+  /** UTC ISO strings (formatted in SQL so the host time zone can't shift them) */
+  checkoutExpiresAt: string | null
+  paidAt:            string | null
+  createdAt:         string
 }
 
 export interface GalaAttendeeRow {

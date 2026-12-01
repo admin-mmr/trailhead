@@ -45,13 +45,18 @@ export async function parseCart(req: Request) {
   try {
     raw = await req.json()
   } catch {
-    return { error: NextResponse.json({ ok: false, error: 'Invalid request body' }, { status: 400 }) }
+    return { error: NextResponse.json({ ok: false, error: 'Invalid request body', errorZh: '请求格式有误，请刷新后重试。' }, { status: 400 }) }
   }
   const parsed = CartSchema.safeParse(raw)
   if (!parsed.success) {
     return {
       error: NextResponse.json(
-        { ok: false, error: 'Please check the highlighted fields.', details: parsed.error.flatten() },
+        {
+          ok: false,
+          error:   'Please check the form: every name is required, the email must be valid, and the contribution must be $0–$10,000.',
+          errorZh: '请检查表格：姓名均为必填，邮箱格式需正确，捐款金额需在 $0–$10,000 之间。',
+          details: parsed.error.flatten(),
+        },
         { status: 400 }),
     }
   }
@@ -59,8 +64,9 @@ export async function parseCart(req: Request) {
 }
 
 /**
- * withApiHandler, plus GalaError → { ok:false, error, code } so the page can
- * branch on `code` ('full', 'closed', 'in_checkout', …) instead of message text.
+ * withApiHandler, plus GalaError → { ok:false, error, errorZh, code } so the
+ * page can show the message in the visitor's language and branch on `code`
+ * ('full', 'closed', 'in_checkout', …) instead of message text.
  */
 export function withGala<Args extends unknown[]>(handler: (...args: Args) => Promise<Response>) {
   return withApiHandler(async (...args: Args) => {
@@ -68,7 +74,8 @@ export function withGala<Args extends unknown[]>(handler: (...args: Args) => Pro
       return await handler(...args)
     } catch (err) {
       if (err instanceof GalaError) {
-        return NextResponse.json({ ok: false, error: err.message, code: err.code }, { status: err.status })
+        return NextResponse.json(
+          { ok: false, error: err.message, errorZh: err.zh, code: err.code }, { status: err.status })
       }
       throw err
     }

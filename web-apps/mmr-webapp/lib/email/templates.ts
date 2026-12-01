@@ -44,5 +44,6 @@ export {
   galaConfirmationEmailHtml,
   galaResumeLinkEmailHtml,
   galaGuestNoticeEmailHtml,
+  galaPayReminderEmailHtml,
   type GalaEmailAttendee,
 } from './templates/gala'

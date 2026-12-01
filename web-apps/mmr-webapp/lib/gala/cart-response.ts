@@ -4,7 +4,7 @@
 
 import { pool } from '@/lib/db/connection'
 import {
-  countSeatsTaken, findRegistration, getAttendees, getSessionMemberProfile, toCartView,
+  canPayOrder, countSeatsTaken, findRegistration, getAttendees, getSessionMemberProfile, toCartView,
   toPaidView, toPublicEvent, type GalaCaller, type GalaEventRow,
 } from '@/lib/db/gala'
 import type { GalaCartResponse, GalaCartView } from '@/lib/gala-shared'
@@ -16,7 +16,9 @@ export async function buildCartResponse(
 ): Promise<GalaCartResponse> {
   const reg = await findRegistration(ev.id, caller)
   const cart = opts.cart
-    ?? (reg.openCart ? toCartView(reg.openCart, await getAttendees(reg.openCart.orderId)) : null)
+    ?? (reg.openCart
+      ? toCartView(reg.openCart, await getAttendees(reg.openCart.orderId), { canPay: canPayOrder(ev, reg.openCart) })
+      : null)
 
   let me: GalaCartResponse['me']
   if (caller.memberId) {
@@ -35,6 +37,7 @@ export async function buildCartResponse(
     me,
     cart,
     paidOrders: await Promise.all(reg.paidOrders.map(toPaidView)),
+    expiredOrder: reg.expired,
     ...(opts.resumeToken ? { resumeToken: opts.resumeToken } : {}),
   }
 }

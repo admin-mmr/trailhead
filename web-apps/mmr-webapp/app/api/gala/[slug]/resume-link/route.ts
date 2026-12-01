@@ -12,10 +12,10 @@ export const POST = withGala(async (req: Request, { params }: { params: { slug: 
   const ev = await getGalaEvent(params.slug)
   const caller = await getCaller(req)
   if (caller.memberId || !caller.token) {
-    throw new GalaError(400, 'Signed-in members can always come back to this page.', 'not_anonymous')
+    throw new GalaError(400, { en: 'Signed-in members can always come back to this page.', zh: '已登录的会员可随时回到此页面继续。' }, 'not_anonymous')
   }
   const { root } = await findRegistration(ev.id, caller)
-  if (!root?.email) throw new GalaError(404, 'Registration not found.', 'no_cart')
+  if (!root?.email) throw new GalaError(404, { en: 'Registration not found.', zh: '找不到此报名。' }, 'no_cart')
   const sent = await sendResumeLink(ev, root, caller.token)
   return NextResponse.json({ ok: true, sent })
 })

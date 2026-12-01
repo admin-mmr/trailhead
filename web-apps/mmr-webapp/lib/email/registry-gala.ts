@@ -11,6 +11,7 @@ import {
   galaConfirmationEmailHtml,
   galaResumeLinkEmailHtml,
   galaGuestNoticeEmailHtml,
+  galaPayReminderEmailHtml,
 } from './templates'
 
 export const GALA_TEMPLATE_PREVIEWS: TemplatePreview[] = [
@@ -48,7 +49,7 @@ export const GALA_TEMPLATE_PREVIEWS: TemplatePreview[] = [
         firstName:  'Wei',
         eventTitle: 'Misty Mountain Runners 2027 Annual Gala',
         resumeUrl:  '/gala/gala-2027?t=SAMPLE-TOKEN-NOT-VALID',
-        deadline:   '2027-01-15',
+        closesAt:   '2027-01-16T04:59:59Z',
       }),
   },
   {
@@ -63,6 +64,23 @@ export const GALA_TEMPLATE_PREVIEWS: TemplatePreview[] = [
         registrantName: 'Wei Chen',
         eventTitle:     'Misty Mountain Runners 2027 Annual Gala',
         eventDate:      '2027-02-13',
+      }),
+  },
+  {
+    id:          'gala_pay_reminder',
+    emailType:   'gala_pay_reminder',
+    label:       'Gala — please pay to confirm (late check-in)',
+    description: 'Sent by an admin from /admin/gala to every unpaid draft, e.g. when closing registration early. Preview shows the after-close wording.',
+    subject:     'Action needed: pay to confirm your MMR gala registration',
+    render: () =>
+      galaPayReminderEmailHtml({
+        firstName:  'Wei',
+        eventTitle: 'Misty Mountain Runners 2027 Annual Gala',
+        eventDate:  '2027-02-13',
+        closesAt:   '2027-01-10T04:59:59Z',
+        closed:     true,
+        attendees:  ['Wei Chen', 'Mei Chen', 'Sam Guest'],
+        resumeUrl:  '/gala/gala-2027?t=SAMPLE-TOKEN-NOT-VALID',
       }),
   },
 ]

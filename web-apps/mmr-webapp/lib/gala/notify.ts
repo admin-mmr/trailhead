@@ -35,12 +35,13 @@ export async function sendResumeLink(ev: GalaEventRow, order: GalaOrderRow, toke
 
     await sendEmail({
       to:        order.email,
-      subject:   `Your ${ev.titleEn} registration is saved · 年会报名已保存`,
+      subject:   `${ev.isTest ? '[TEST] ' : ''}Your ${ev.titleEn} registration is saved · 年会报名已保存`,
       html:      galaResumeLinkEmailHtml({
         firstName:  order.firstName,
         eventTitle: ev.titleZh ? `${ev.titleEn} · ${ev.titleZh}` : ev.titleEn,
         resumeUrl:  galaPageUrl(ev.slug, token),
-        deadline:   ev.registrationDeadline,
+        closesAt:   ev.closesAt,
+        testMode:   ev.isTest,
       }),
       emailType: EMAIL_TYPES.gala_resume_link,
     })
@@ -62,7 +63,7 @@ export async function sendGalaPaidEmails(orderId: string, livemode: boolean): Pr
     const order = await getOrder(orderId)
     if (!order) return
     const [evRows] = await pool.execute<RowDataPacket[]>(
-      `SELECT slug, title_en, title_zh, DATE_FORMAT(event_date, '%Y-%m-%d') AS event_date
+      `SELECT slug, title_en, title_zh, is_test, DATE_FORMAT(event_date, '%Y-%m-%d') AS event_date
          FROM gala_events WHERE id = ?`, [order.eventId])
     const ev = evRows[0]
     if (!ev) return
@@ -90,6 +91,9 @@ export async function sendGalaPaidEmails(orderId: string, livemode: boolean): Pr
       emailType: EMAIL_TYPES.gala_confirmation,
       memberId:  order.ownerMemberId ?? undefined,
     })
+
+    // A test run must not tell real members they were registered for the gala.
+    if (Number(ev.is_test) === 1) return
 
     const registrantId = attendees.find(a => a.isRegistrant)?.memberId ?? order.ownerMemberId
     const guestIds = attendees.map(a => a.memberId).filter((id): id is string => !!id && id !== registrantId)
