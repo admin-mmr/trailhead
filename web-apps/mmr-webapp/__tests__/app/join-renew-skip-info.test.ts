@@ -83,3 +83,25 @@ describe('useJoinFlow — renewing member', () => {
     expect(result.current.fieldErrors).toEqual({})
   })
 })
+
+describe('sign-in prompt for signed-out visitors', () => {
+  it('memberChecked turns true for a signed-out visitor, isRenewing stays false', async () => {
+    mockMe(null)
+    const { result } = renderHook(() => useJoinFlow())
+    expect(result.current.memberChecked).toBe(false)
+    await waitFor(() => expect(result.current.memberChecked).toBe(true))
+    expect(result.current.isRenewing).toBe(false)
+  })
+
+  it('memberChecked also turns true for a signed-in member (prompt hidden via isRenewing)', async () => {
+    mockMe(COMPLETE)
+    const { result } = renderHook(() => useJoinFlow())
+    await waitFor(() => expect(result.current.memberChecked).toBe(true))
+    expect(result.current.isRenewing).toBe(true)
+  })
+
+  it('links to /login and comes back to /join', () => {
+    const { SIGN_IN_TO_RENEW_HREF } = jest.requireActual('@/app/(public)/join/_components/SignInToRenew')
+    expect(SIGN_IN_TO_RENEW_HREF).toBe('/login?from=%2Fjoin')
+  })
+})

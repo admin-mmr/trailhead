@@ -7,6 +7,7 @@ import { InfoStep } from './_components/InfoStep'
 import { PaymentStep } from './_components/PaymentStep'
 import { ProofStep } from './_components/ProofStep'
 import { DoneStep } from './_components/DoneStep'
+import { SignInToRenew } from './_components/SignInToRenew'
 
 // ── Component ──────────────────────────────────────────────────────────────
 // Multi-step join / renew flow. All state, effects and API handlers live in
@@ -30,6 +31,11 @@ export default function JoinPage() {
             {lang === 'zh' ? '成为我们社区的一员' : 'Become part of our running community'}
           </p>
         </div>
+
+        {/* Signed-out visitors (e.g. from a renewal reminder email) */}
+        {f.memberChecked && !isRenewing && (step === 'plan' || step === 'info') && (
+          <SignInToRenew lang={lang} />
+        )}
 
         {/* Renewing-as banner */}
         {isRenewing && existingMember && (
