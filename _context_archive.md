@@ -1,3 +1,7 @@
+### 12-01 UTC — Renewal confirmation email + webapp email transport fixed
+Changed: First live Stripe renewal (A0201, 2027-03-31→2028-03-31) sent no email: SWA lacked `GAS_WEBHOOK_URL`, error swallowed. `sendEmail` now falls back to `config.SheetsWebhookUrl`; fulfillment failures → App Insights; NEW `templates/renewal.ts` (warm bilingual, before → now, plan, receipt) + `registry-renewal.ts` previews.
+Status: jest 1148 + tsc + build green. Next: merge → resend A0201's confirmation by hand; consider setting `GAS_WEBHOOK_URL` in SWA too.
+
 ### 12-01 UTC — FIXED: prefetched Logout link was signing everyone out
 Changed: Middleware `?why=` traces showed `no_cookie` (secret present, 418-char cookie header, 0 `mmr_session`). Cause: navbar Logout was `<Link href="/api/auth/logout">` + GET handler → Next prefetch cleared the session on every signed-in render. Logout is now POST-only via `LogoutButton` (form, 303); GET redirects to `/` and clears nothing; guard test bans logout hrefs.
 Status: merged (#60), verified on prod 12-01 — sign-in sticks, `/join` skips to Pay. Also `/join` now card-only (`PAY_METHODS` in `join/_components/shared.tsx`; add zelle/venmo back to re-enable); `/donate` + FAQ still offer Zelle/Venmo.

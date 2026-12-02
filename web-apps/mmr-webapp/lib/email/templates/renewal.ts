@@ -30,6 +30,8 @@ export interface RenewalConfirmationParams {
   paymentMethod:      string
   referenceId:        string
   paidOn:             string
+  /** Family payment: everyone it covers (each also gets their own notice). */
+  coveredMembers?:    string[]
   testMode?:          boolean
 }
 
@@ -136,6 +138,19 @@ export function renewalConfirmationEmailHtml(p: RenewalConfirmationParams): stri
         ${row('Valid until', '有效期至', `${fmtEn(p.newExpiresAt)} · ${fmtZh(p.newExpiresAt)}`)}
       </table>
     </div>
+
+    ${p.coveredMembers && p.coveredMembers.length > 1 ? `
+    <div style="border:1px solid #eeeeee;border-radius:12px;padding:16px 20px;margin-bottom:24px;">
+      <p style="margin:0 0 6px;font-size:13px;font-weight:700;color:#5c35a8;">
+        This payment covers your whole family · 本次付款覆盖全家
+      </p>
+      <p style="margin:0;font-size:14px;color:#333;line-height:1.7;">
+        ${p.coveredMembers.map(esc).join(' · ')}
+      </p>
+      <p style="margin:8px 0 0;font-size:12px;color:#888;">
+        Each of them gets their own email showing who paid and the new date. 每位家庭成员都会单独收到通知邮件。
+      </p>
+    </div>` : ''}
 
     ${receiptBlock({
       description:   p.planLabel,
