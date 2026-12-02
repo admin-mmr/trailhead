@@ -25,6 +25,9 @@ export const GALA_TEMPLATE_PREVIEWS: TemplatePreview[] = [
         firstName:   'Wei',
         eventTitle:  'Misty Mountain Runners 2027 Annual Gala',
         eventDate:   '2027-02-13',
+        eventTime:   '4:30 PM – 10:30 PM',
+        venueName:   'Grand Jade Banquet',
+        venueAddress: '46-45 Kissena Blvd, Flushing, NY 11355',
         orderId:     'GALA-SAMPLE00',
         attendees: [
           { name: 'Wei Chen',  priceType: 'member',    price: 60 },
@@ -62,6 +65,9 @@ export const GALA_TEMPLATE_PREVIEWS: TemplatePreview[] = [
         firstName:    'Mei',
         eventTitle:   'Misty Mountain Runners 2027 Annual Gala',
         eventDate:    '2027-02-13',
+        eventTime:    '4:30 PM – 10:30 PM',
+        venueName:    'Grand Jade Banquet',
+        venueAddress: '46-45 Kissena Blvd, Flushing, NY 11355',
         orderId:      'GALA-SAMPLE00',
         attendees: [
           { name: 'Wei Chen',  priceType: 'member',    price: 60 },

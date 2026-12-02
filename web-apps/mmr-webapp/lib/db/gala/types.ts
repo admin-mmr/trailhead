@@ -30,6 +30,13 @@ export interface GalaEventRow {
   titleEn:              string
   titleZh:              string | null
   eventDate:            string
+  /** wall-clock times in New York, 'HH:MM' (24h); null when not set */
+  startTime:            string | null
+  endTime:              string | null
+  venueName:            string | null
+  venueAddress:         string | null
+  /** link to last year's photos — already checked to be http(s) */
+  highlightsUrl:        string | null
   /** SOFT close, UTC ISO */
   closesAt:             string
   capacity:             number
