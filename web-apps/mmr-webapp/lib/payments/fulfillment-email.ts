@@ -10,7 +10,9 @@
  *   - brand-new member (activated, no password and no linked Google/Microsoft
  *     account) → welcome email: member ID, expiration, payment receipt, and a
  *     "set my password" link, because /join never sets one
- *   - renewal / upgrade → payment confirmation with the new expiration
+ *   - renewal / upgrade by an existing member → renewal confirmation: warm,
+ *     bilingual, membership BEFORE this payment vs NOW (templates/renewal.ts)
+ *   - any other membership payment (no prior row read) → payment confirmation
  *   - donation (member or anonymous) → donation receipt
  *
  * Plus, for a membership payment that covers a family, every OTHER member of
@@ -22,7 +24,12 @@
 
 import type { RowDataPacket } from 'mysql2'
 import { pool } from '@/lib/db/connection'
-import { sendMemberWelcomeEmail, sendPaymentConfirmationEmail } from '@/lib/email/client'
+import {
+  sendMemberWelcomeEmail,
+  sendPaymentConfirmationEmail,
+  sendRenewalConfirmationEmail,
+} from '@/lib/email/client'
+import { trackException } from '@/lib/telemetry'
 import { notifyFamilyRenewal } from '@/lib/notifications/family'
 import { MEMBERSHIP_PRICING } from '@/lib/db/config'
 import { APP_URL } from '@/lib/email/_layout'
@@ -36,6 +43,9 @@ export interface FulfillmentEmailInput {
   payerEmail:    string | null   // from Stripe customer_details
   payerName:     string | null
   livemode:      boolean
+  /** Membership before this payment (read in the webhook transaction). */
+  previousStatus?:    string | null
+  previousExpiresAt?: string | null
 }
 
 interface MemberEmailRow extends RowDataPacket {
@@ -85,6 +95,24 @@ export async function sendFulfillmentEmail(input: FulfillmentEmailInput): Promis
         setPasswordUrl: setPasswordUrl(to),
         testMode,
       })
+    } else if (isMembership && member && input.memberId && expiresAt && input.previousStatus !== undefined) {
+      // Existing member renewing or upgrading: show where they stood and where
+      // they stand now. previousStatus is only undefined for callers that did
+      // not read the prior row — they keep the plain receipt below.
+      await sendRenewalConfirmationEmail({
+        to,
+        firstName,
+        memberId:          input.memberId,
+        planLabel:         input.paymentType,
+        previousStatus:    input.previousStatus ?? null,
+        previousExpiresAt: input.previousExpiresAt ?? null,
+        newExpiresAt:      expiresAt,
+        amount:            input.amount,
+        paymentMethod:     input.paymentMethod,
+        referenceId:       input.referenceId,
+        paidOn,
+        testMode,
+      })
     } else {
       await sendPaymentConfirmationEmail({
         to,
@@ -115,8 +143,16 @@ export async function sendFulfillmentEmail(input: FulfillmentEmailInput): Promis
       })
     }
   } catch (err) {
-    // Deliberately swallowed — see the file header.
+    // Swallowed (see the file header) but NOT silent: console output never
+    // reaches App Insights, which is how the first live renewal's missing
+    // email went unnoticed (12-01). The payment itself is already recorded.
     console.error(`[fulfillment-email] Failed for ${input.referenceId}:`, err)
+    await trackException(err, {
+      source:          'fulfillment-email',
+      paymentIntentId: input.referenceId,
+      memberId:        input.memberId ?? 'none',
+      paymentType:     input.paymentType,
+    })
   }
 }
 
@@ -142,12 +178,13 @@ async function loadMember(memberId: string): Promise<MemberEmailRow | null> {
   }
 }
 
-function toDateString(value: Date | string | null | undefined): string | null {
+function firstNameFrom(fullName: string | null): string | null {
+  return fullName?.trim().split(/\s+/)[0] || null
+}
+
+/** Same conversion the webhook uses for the "before" date — keep them alike. */
+export function toDateString(value: Date | string | null | undefined): string | null {
   if (!value) return null
   if (value instanceof Date) return value.toISOString().slice(0, 10)
   return String(value).slice(0, 10)
-}
-
-function firstNameFrom(fullName: string | null): string | null {
-  return fullName?.trim().split(/\s+/)[0] || null
 }

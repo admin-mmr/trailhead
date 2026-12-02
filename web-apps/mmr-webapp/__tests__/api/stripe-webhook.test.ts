@@ -286,6 +286,8 @@ describe('POST /api/payments/stripe/webhook — confirmation email', () => {
       paymentType:   'Individual Membership',
       amount:        30,
       referenceId:   'pi_test_001',
+      previousStatus:    null,
+      previousExpiresAt: null,
       paymentMethod: 'Stripe',
       payerEmail:    'jo@example.com',
       payerName:     'Jo Runner',

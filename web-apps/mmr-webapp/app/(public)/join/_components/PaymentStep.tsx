@@ -1,7 +1,11 @@
 import Image from 'next/image'
-import type { MemberInfo, PayForm, PlanInfo } from './shared'
+import { PAY_METHODS, type MemberInfo, type PayForm, type PlanInfo, type PayMethod } from './shared'
 
-type PayMethod = 'card' | 'zelle' | 'venmo'
+const METHOD_LABELS: Record<PayMethod, { en: string; zh: string }> = {
+  card:  { en: 'Card',  zh: '银行卡' },
+  zelle: { en: 'Zelle', zh: 'Zelle' },
+  venmo: { en: 'Venmo', zh: 'Venmo' },
+}
 
 interface PaymentStepProps {
   lang: string
@@ -51,26 +55,28 @@ export function PaymentStep(props: PaymentStepProps) {
       )}
 
       <p className="text-sm text-lantern-ink-soft mb-6">
-        {lang === 'zh'
-          ? `请支付 $${currentPlan.amount}，可使用银行卡（Stripe）、Zelle 或 Venmo。`
-          : `Please pay $${currentPlan.amount} by card (Stripe), Zelle, or Venmo.`}
+        {PAY_METHODS.length === 1 && PAY_METHODS[0] === 'card'
+          ? (lang === 'zh'
+            ? `请通过银行卡（Stripe）支付 $${currentPlan.amount}。`
+            : `Please pay $${currentPlan.amount} by card (Stripe).`)
+          : (lang === 'zh'
+            ? `请支付 $${currentPlan.amount}，可使用银行卡（Stripe）、Zelle 或 Venmo。`
+            : `Please pay $${currentPlan.amount} by card (Stripe), Zelle, or Venmo.`)}
       </p>
 
-      {/* Method toggle */}
-      <div className="flex gap-3 mb-6">
-        {([
-          { id: 'card',  label: lang === 'zh' ? '银行卡' : 'Card' },
-          { id: 'zelle', label: 'Zelle' },
-          { id: 'venmo', label: 'Venmo' },
-        ] as const).map(m => (
-          <button key={m.id} type="button"
-            onClick={() => setPayMethod(m.id)}
-            className={`flex-1 py-2 rounded-xl border-2 font-semibold transition-colors
-              ${payMethod === m.id ? 'border-lantern-gold-foil bg-lantern-gold-tint text-lantern-gold' : 'border-lantern-line text-lantern-ink-soft hover:border-lantern-gold-foil'}`}>
-            {m.label}
-          </button>
-        ))}
-      </div>
+      {/* Method toggle: hidden when only one method is offered */}
+      {PAY_METHODS.length > 1 && (
+        <div className="flex gap-3 mb-6">
+          {PAY_METHODS.map(id => (
+            <button key={id} type="button"
+              onClick={() => setPayMethod(id)}
+              className={`flex-1 py-2 rounded-xl border-2 font-semibold transition-colors
+                ${payMethod === id ? 'border-lantern-gold-foil bg-lantern-gold-tint text-lantern-gold' : 'border-lantern-line text-lantern-ink-soft hover:border-lantern-gold-foil'}`}>
+              {lang === 'zh' ? METHOD_LABELS[id].zh : METHOD_LABELS[id].en}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Card: Stripe Checkout hand-off */}
       {payMethod === 'card' && (

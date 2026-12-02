@@ -5,7 +5,7 @@ import type { RowDataPacket } from 'mysql2'
 import { pool } from '@/lib/db/connection'
 import { getStripe } from '@/lib/stripe'
 import { getMembershipPrice, MEMBERSHIP_PRICING } from '@/lib/db/config'
-import { sendFulfillmentEmail } from '@/lib/payments/fulfillment-email'
+import { sendFulfillmentEmail, toDateString } from '@/lib/payments/fulfillment-email'
 import { GALA_METADATA_KIND, fulfillGalaOrder } from '@/lib/db/gala'
 import { sendGalaPaidEmails } from '@/lib/gala/notify'
 import { trackException } from '@/lib/telemetry'
@@ -97,6 +97,11 @@ export async function POST(req: NextRequest) {
   const memo = [livemode ? null : 'TEST —', memberId, paymentType, galaOrderId, 'via Stripe Checkout']
     .filter(Boolean).join(' ')
 
+  // Membership as it stood BEFORE this payment, for the renewal email's
+  // "before → now". Read inside the transaction, ahead of sp_link_transaction
+  // (whose trigger extends Expiration).
+  let previous: { status: string | null; expiresAt: string | null } | null = null
+
   const conn = await pool.getConnection()
   try {
     await conn.beginTransaction()
@@ -130,6 +135,16 @@ export async function POST(req: NextRequest) {
       })
       if (!res.ok) throw new GalaRejection(res.reason)
     } else if (memberId) {
+      const [before] = await conn.execute<RowDataPacket[]>(
+        'SELECT Status, Expiration FROM members WHERE MemberID = ?',
+        [memberId]
+      )
+      if (before[0]) {
+        previous = {
+          status:    before[0].Status != null ? String(before[0].Status).toLowerCase() : null,
+          expiresAt: toDateString(before[0].Expiration),
+        }
+      }
       await conn.query(
         'CALL sp_link_transaction(?, ?, ?, ?, ?)',
         [paymentIntentId, memberId, paymentType, amount, submissionId]
@@ -185,6 +200,8 @@ export async function POST(req: NextRequest) {
     payerEmail,
     payerName,
     livemode,
+    previousStatus:    previous?.status ?? null,
+    previousExpiresAt: previous?.expiresAt ?? null,
   })
 
   return NextResponse.json({ received: true })

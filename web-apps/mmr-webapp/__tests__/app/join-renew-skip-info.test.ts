@@ -105,3 +105,13 @@ describe('sign-in prompt for signed-out visitors', () => {
     expect(SIGN_IN_TO_RENEW_HREF).toBe('/login?from=%2Fjoin')
   })
 })
+
+describe('payment methods on /join', () => {
+  it('offers card only (Zelle/Venmo hidden 12-01) and defaults to it', async () => {
+    const { PAY_METHODS } = jest.requireActual('@/app/(public)/join/_components/shared')
+    expect(PAY_METHODS).toEqual(['card'])
+    mockMe(null)
+    const { result } = renderHook(() => useJoinFlow())
+    expect(result.current.payMethod).toBe('card')
+  })
+})

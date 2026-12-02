@@ -1,0 +1,47 @@
+/**
+ * @jest-environment node
+ *
+ * SWA never had GAS_WEBHOOK_URL, so every webapp email threw (12-01). The client
+ * now falls back to config.SheetsWebhookUrl — the row the Flask admin already uses.
+ */
+jest.mock('@/lib/db/config', () => ({ getConfigValue: jest.fn() }))
+
+import { sendEmail } from '@/lib/email/client'
+import { getConfigValue } from '@/lib/db/config'
+
+const mockConfig = getConfigValue as jest.Mock
+const fetchMock = jest.fn()
+
+beforeEach(() => {
+  jest.clearAllMocks()
+  delete process.env.GAS_WEBHOOK_URL
+  fetchMock.mockResolvedValue({ ok: true, text: async () => '' })
+  global.fetch = fetchMock as unknown as typeof fetch
+})
+
+const msg = { to: 'a@example.com', subject: 's', html: '<p>h</p>' }
+
+it('uses config.SheetsWebhookUrl when the env var is missing', async () => {
+  mockConfig.mockResolvedValue('https://script.google.com/macros/s/CONFIG/exec')
+  await sendEmail(msg)
+  expect(mockConfig).toHaveBeenCalledWith('SheetsWebhookUrl', '')
+  expect(fetchMock.mock.calls[0][0]).toBe('https://script.google.com/macros/s/CONFIG/exec')
+})
+
+it('prefers the env var when it is set', async () => {
+  process.env.GAS_WEBHOOK_URL = 'https://script.google.com/macros/s/ENV/exec'
+  await sendEmail(msg)
+  expect(mockConfig).not.toHaveBeenCalled()
+  expect(fetchMock.mock.calls[0][0]).toBe('https://script.google.com/macros/s/ENV/exec')
+})
+
+it('still fails loudly when neither is available', async () => {
+  mockConfig.mockResolvedValue('')
+  await expect(sendEmail(msg)).rejects.toThrow('GAS_WEBHOOK_URL not set')
+  expect(fetchMock).not.toHaveBeenCalled()
+})
+
+it('treats a DB error during lookup as "not available", not a crash', async () => {
+  mockConfig.mockRejectedValue(new Error('ECONNREFUSED'))
+  await expect(sendEmail(msg)).rejects.toThrow('GAS_WEBHOOK_URL not set')
+})

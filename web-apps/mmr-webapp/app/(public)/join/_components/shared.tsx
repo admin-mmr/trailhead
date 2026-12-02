@@ -75,6 +75,14 @@ export function validateInfo(info: MemberInfo): FieldErrors {
   return errors
 }
 
+// -- Payment methods offered on /join ------------------------------------------
+// Card (Stripe) only since 12-01: card payments activate the membership
+// automatically, while Zelle/Venmo need a screenshot + manual matching. The
+// Zelle/Venmo UI is kept intact; add 'zelle' / 'venmo' back here to re-enable.
+// With a single method the selector is hidden entirely.
+export type PayMethod = 'card' | 'zelle' | 'venmo'
+export const PAY_METHODS: readonly PayMethod[] = ['card']
+
 export const PLANS: Record<Plan, PlanInfo> = {
   individual: {
     label: 'Individual Membership',
