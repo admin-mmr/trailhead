@@ -115,3 +115,22 @@ describe('payment methods on /join', () => {
     expect(result.current.payMethod).toBe('card')
   })
 })
+
+describe('family members on /join', () => {
+  it('a member sharing a FamilyID gets the Family plan only, pre-selected', async () => {
+    mockMe({ ...COMPLETE, familyId: 'B078', familyMemberCount: 2 })
+    const { result } = renderHook(() => useJoinFlow())
+    await waitFor(() => expect(result.current.isRenewing).toBe(true))
+    expect(result.current.plan).toBe('family')
+    expect(result.current.allowedPlans).toEqual(['family'])
+    expect(result.current.familyMemberCount).toBe(2)
+  })
+
+  it('an individual member keeps every plan and the Individual default', async () => {
+    mockMe({ ...COMPLETE, familyMemberCount: 0 })
+    const { result } = renderHook(() => useJoinFlow())
+    await waitFor(() => expect(result.current.isRenewing).toBe(true))
+    expect(result.current.plan).toBe('individual')
+    expect(result.current.allowedPlans).toEqual(['individual', 'family', 'family_upgrade'])
+  })
+})

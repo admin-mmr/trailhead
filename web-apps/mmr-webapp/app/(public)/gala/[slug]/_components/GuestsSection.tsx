@@ -25,7 +25,7 @@ export function GuestsSection(props: {
   form: CartForm
   update: (p: Partial<CartForm>) => void
   maxGuests: number
-  /** member checks from the last save, aligned with form.guests (absent when edited since) */
+  /** live member checks, aligned with form.guests (undefined while checking) */
   checks?: (MemberCheck | undefined)[]
   isTopUp: boolean
 }) {

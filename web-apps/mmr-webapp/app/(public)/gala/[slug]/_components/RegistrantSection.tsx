@@ -1,6 +1,7 @@
 'use client'
 
-import { GALA_LIMITS, GALA_TEAMS } from '@/lib/gala-shared'
+import { GALA_LIMITS, GALA_TEAMS, type MemberCheck } from '@/lib/gala-shared'
+import { CheckBadge } from './GuestsSection'
 import type { CartForm } from './useGalaCart'
 import { Card, Field, inputCls } from './fields'
 
@@ -11,8 +12,10 @@ export function RegistrantSection(props: {
   update: (p: Partial<CartForm>) => void
   signedIn: boolean
   meActive: boolean | null
+  /** live check of the typed member ID + last name (not signed in only) */
+  check?: MemberCheck
 }) {
-  const { t, lang, form, update, signedIn, meActive } = props
+  const { t, lang, form, update, signedIn, meActive, check } = props
 
   return (
     <Card title={t('Your details', '报名人信息')}>
@@ -61,6 +64,7 @@ export function RegistrantSection(props: {
             hint={t('Checked against your last name. Leave blank if not a member.', '会与您的姓氏核对。非会员请留空。')}>
             <input className={inputCls} value={form.memberId} maxLength={GALA_LIMITS.memberIdMax}
               placeholder="A0123" onChange={e => update({ memberId: e.target.value })} />
+            {form.memberId.trim() && check && <div className="mt-1.5"><CheckBadge check={check} t={t} /></div>}
           </Field>
         )}
       </div>

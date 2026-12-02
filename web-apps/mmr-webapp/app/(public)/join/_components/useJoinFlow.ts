@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import { useLang } from '@/lib/i18n/context'
 import type { Member } from '@/types'
+import { allowedPlans as plansForFamily } from '@/lib/membership/family-plan'
 import {
   PLANS, STEP_ORDER, PAY_METHODS,
   type Plan, type Step, type MemberInfo, type FieldErrors, type PayForm, type PayMethod,
@@ -52,6 +53,8 @@ export function useJoinFlow() {
       .then(({ ok, data } = {}) => {
         if (ok && data) {
           setExistingMember(data)
+          // Shared family → the Family plan is the only one offered (server re-checks)
+          setPlan(p => (plansForFamily(data.familyMemberCount).includes(p) ? p : 'family'))
           if (data.memberId) setMemberId(data.memberId)
           // Pre-fill the info form — member can review/edit before continuing
           setInfo({
@@ -93,6 +96,8 @@ export function useJoinFlow() {
   const currentPlan = PLANS[plan]
   const stepIndex = STEP_ORDER.indexOf(step)
   const isRenewing = !!existingMember
+  const allowedPlans = plansForFamily(existingMember?.familyMemberCount)
+  const familyMemberCount = existingMember?.familyMemberCount ?? 0
 
   // ── Helpers ──────────────────────────────────────────────────────────────
   // Renewing members whose record already passes the form's validation skip
@@ -253,7 +258,7 @@ export function useJoinFlow() {
     lang, step, plan, setPlan, payMethod, setPayMethod, info, payForm, setPayForm,
     eventId, memberId, proofFile, setProofFile, fieldErrors, submitting, error,
     fileRef, existingMember, memberChecked, stripeTestMode, zelleHandle, venmoHandle,
-    currentPlan, stepIndex, isRenewing, skippedInfo,
+    currentPlan, stepIndex, isRenewing, allowedPlans, familyMemberCount, skippedInfo,
     handleInfoChange, handleInfoBlur, nextStep, prevStep, editInfo,
     handleInfoSubmit, handlePaymentSubmit, handleProofUpload,
   }

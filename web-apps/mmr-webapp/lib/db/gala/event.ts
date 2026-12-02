@@ -4,6 +4,7 @@
 
 import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise'
 import { pool } from '@/lib/db/connection'
+import { isSafeHttpUrl } from '@/lib/safe-url'
 import type { GalaEventPublic } from '@/lib/gala-shared'
 import { GalaError, type GalaEventRow } from './types'
 
@@ -17,6 +18,8 @@ export function todayNY(now: Date = new Date()): string {
 export const EVENT_COLUMNS = `
   id, slug, title_en, title_zh,
   DATE_FORMAT(event_date, '%Y-%m-%d')            AS event_date,
+  TIME_FORMAT(start_time, '%H:%i') AS start_time, TIME_FORMAT(end_time, '%H:%i') AS end_time,
+  venue_name, venue_address, highlights_url,
   DATE_FORMAT(registration_closes_at, '%Y-%m-%dT%H:%i:%sZ') AS registration_closes_at,
   capacity, member_price, nonmember_price, max_guests, status, is_test`
 
@@ -27,6 +30,12 @@ export function rowToEvent(r: RowDataPacket): GalaEventRow {
     titleEn:              String(r.title_en),
     titleZh:              r.title_zh ?? null,
     eventDate:            String(r.event_date),
+    startTime:            r.start_time ?? null,
+    endTime:              r.end_time ?? null,
+    venueName:            r.venue_name ?? null,
+    venueAddress:         r.venue_address ?? null,
+    // DB-sourced href: only http(s) ever reaches an <a> (CLAUDE.md, safe-url.ts)
+    highlightsUrl:        isSafeHttpUrl(r.highlights_url) ? r.highlights_url : null,
     closesAt:             String(r.registration_closes_at),
     capacity:             Number(r.capacity),
     memberPrice:          Number(r.member_price),
@@ -111,6 +120,11 @@ export function toPublicEvent(ev: GalaEventRow, seatsTaken: number): GalaEventPu
     titleEn:              ev.titleEn,
     titleZh:              ev.titleZh,
     eventDate:            ev.eventDate,
+    startTime:            ev.startTime,
+    endTime:              ev.endTime,
+    venueName:            ev.venueName,
+    venueAddress:         ev.venueAddress,
+    highlightsUrl:        ev.highlightsUrl,
     closesAt:             ev.closesAt,
     capacity:             ev.capacity,
     seatsLeft:            Math.max(0, ev.capacity - seatsTaken),

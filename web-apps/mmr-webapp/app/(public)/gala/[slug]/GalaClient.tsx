@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Loader2, PartyPopper } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
 import { useLang } from '@/lib/i18n/context'
 import { useGalaCart } from './_components/useGalaCart'
 import { RegistrantSection } from './_components/RegistrantSection'
@@ -9,6 +9,8 @@ import { GuestsSection } from './_components/GuestsSection'
 import { SummaryPanel } from './_components/SummaryPanel'
 import { Banner, CartStatus, PaidOrders } from './_components/StatusPanels'
 import { FeedbackCard, TestRunBanner } from './_components/TestRunPanels'
+import { EventHeader } from './_components/EventHeader'
+import { useMemberChecks } from './_components/useMemberChecks'
 import { money } from './_components/fields'
 import { formatNY } from '@/lib/gala-time'
 
@@ -19,6 +21,16 @@ export default function GalaClient({ slug }: { slug: string }) {
   const t = (en: string, zh: string) => (lang === 'zh' ? zh : en)
   const g = useGalaCart(slug)
   const [addingGuests, setAddingGuests] = useState(false)
+  // Live ID + last-name check (hooks must run before the early returns below).
+  // The registrant's own ID is checked only when not signed in and not a top-up.
+  const d0 = g.data
+  const checkRegistrant = !!d0 && !d0.signedIn && !(d0.cart ? d0.cart.isTopUp : d0.paidOrders.length > 0)
+  const live = useMemberChecks(slug, [
+    ...(checkRegistrant ? [{ memberId: g.form.memberId, lastName: g.form.lastName }] : []),
+    ...g.form.guests.map(x => ({ memberId: x.memberId, lastName: x.lastName })),
+  ])
+  const registrantCheck = checkRegistrant ? live.checks[0] : undefined
+  const guestChecks = live.checks.slice(checkRegistrant ? 1 : 0)
 
   if (g.loading) {
     return <Shell><div className="flex justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-brand-crimson" /></div></Shell>
@@ -37,27 +49,10 @@ export default function GalaClient({ slug }: { slug: string }) {
   const showForm = cart != null ? cart.canPay : canStart && (!isPaid || addingGuests)
   const paidGuests = paidOrders.flatMap(o => o.attendees).length - (isPaid ? 1 : 0)
   const guestRoom = Math.max(0, ev.maxGuests - (isTopUp ? paidGuests : 0))
-  const guestChecks = cart && !g.dirty
-    ? cart.attendees.filter(a => !a.isRegistrant).map(a => a.check) : undefined
-  const title = lang === 'zh' && ev.titleZh ? ev.titleZh : ev.titleEn
 
   return (
     <Shell testRun={ev.isTest}>
-      <header className="text-center mb-8">
-        <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl mb-4 bg-brand-crimson shadow-lg shadow-brand-crimson/30">
-          <PartyPopper className="h-7 w-7 text-white" />
-        </div>
-        <h1 className="font-lantern text-3xl font-bold tracking-tight text-lantern-ink">{title}</h1>
-        <p className="mt-2 text-lantern-ink-soft">
-          {ev.eventDate} · {t('Member', '会员')} {money(ev.memberPrice)} / {t('Non-member', '非会员')} {money(ev.nonmemberPrice)}
-        </p>
-        <p className="mt-1 text-sm text-lantern-ink-soft">
-          {ev.registrationOpen
-            ? t(`Register by ${formatNY(ev.closesAt, 'en')} (New York) · ${ev.seatsLeft} seats left`,
-                `报名截止 ${formatNY(ev.closesAt, 'zh')}（纽约时间）· 剩余 ${ev.seatsLeft} 个名额`)
-            : t('Registration is closed.', '报名已截止。')}
-        </p>
-      </header>
+      <EventHeader ev={ev} lang={lang} t={t} />
 
       <div className="space-y-5">
         {g.notice === 'canceled' && (
@@ -121,12 +116,13 @@ export default function GalaClient({ slug }: { slug: string }) {
           <>
             {!isTopUp && (
               <RegistrantSection t={t} lang={lang} form={g.form} update={g.update}
-                signedIn={signedIn} meActive={me?.active ?? null} />
+                signedIn={signedIn} meActive={me?.active ?? null} check={registrantCheck} />
             )}
             <GuestsSection t={t} form={g.form} update={g.update} maxGuests={guestRoom}
               checks={guestChecks} isTopUp={isTopUp} />
             <SummaryPanel t={t} ev={ev} form={g.form} update={g.update} cart={cart} dirty={g.dirty}
               isTopUp={isTopUp} signedIn={signedIn} meActive={me?.active ?? false} busy={g.busy}
+              live={{ registrant: registrantCheck, guests: guestChecks, pending: live.pending }}
               onSave={g.save} onPay={g.pay} onDiscard={g.discard} />
           </>
         )}

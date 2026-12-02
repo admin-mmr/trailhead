@@ -43,6 +43,10 @@ export function galaConfirmationEmailHtml(params: {
   firstName:   string
   eventTitle:  string
   eventDate:   string   // YYYY-MM-DD
+  /** e.g. "4:30 PM – 10:30 PM" (already formatted) */
+  eventTime?:  string
+  venueName?:  string | null
+  venueAddress?: string | null
   orderId:     string
   attendees:   GalaEmailAttendee[]
   ticketTotal: number
@@ -79,8 +83,11 @@ export function galaConfirmationEmailHtml(params: {
       ${heading}, ${esc(p.firstName)}!
     </h2>
     <p style="color:#555;margin:0 0 4px;">
-      ${esc(p.eventTitle)} — <strong>${formatLongDate(p.eventDate)}</strong>
+      ${esc(p.eventTitle)} — <strong>${formatLongDate(p.eventDate)}${p.eventTime ? ` · ${esc(p.eventTime)}` : ''}</strong>
     </p>
+    ${p.venueName ? `<p style="color:#555;margin:0 0 4px;">
+      📍 <strong>${esc(p.venueName)}</strong>${p.venueAddress ? ` · ${esc(p.venueAddress)}` : ''}
+    </p>` : ''}
     <p style="color:#555;margin:0 0 20px;">
       ${intro}
     </p>
