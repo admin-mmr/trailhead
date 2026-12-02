@@ -54,6 +54,7 @@ export async function sendTracked(input: TrackedSendInput): Promise<SendOutcome>
     cc:        input.ccAdmin === false ? undefined : ADMIN_CC,
     emailType: input.emailType,
     memberId:  input.memberId ?? undefined,
+    skipLog:   true,   // this function writes its own notification_log row
   }
 
   // No dedupe key: transactional mail. Send, then log for the audit trail.

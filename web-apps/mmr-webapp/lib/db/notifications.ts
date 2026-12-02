@@ -115,6 +115,11 @@ export async function logNotification(input: {
       ],
     )
   } catch (err) {
+    // A MemberID that isn't a member (e.g. a gala guest's mistyped ID) fails the
+    // FK. Keep the row — the recipient address is still the useful part.
+    if ((err as { code?: string })?.code === 'ER_NO_REFERENCED_ROW_2' && input.memberId) {
+      return logNotification({ ...input, memberId: null })
+    }
     console.error('[notification_log] insert failed:', err)
   }
 }

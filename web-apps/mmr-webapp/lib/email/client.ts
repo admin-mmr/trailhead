@@ -17,6 +17,7 @@ import {
   type RenewalConfirmationParams,
 } from './templates'
 import { getConfigValue } from '@/lib/db/config'
+import { logNotification } from '@/lib/db/notifications'
 import { formatLongDate } from '@/lib/date'
 
 /**
@@ -33,6 +34,12 @@ interface SendEmailParams {
   cc?: string | string[]
   emailType?: string
   memberId?: string
+  /**
+   * Set ONLY by sendTracked, which writes its own (deduped) notification_log
+   * row. Every other send is logged here, so "what did member X receive?" has
+   * one answer: /admin/emails.
+   */
+  skipLog?: boolean
 }
 
 // The SWA app settings never had GAS_WEBHOOK_URL, so every webapp email threw
@@ -61,7 +68,44 @@ export async function sendEmail({
   cc,
   emailType,
   memberId,
+  skipLog,
 }: SendEmailParams): Promise<void> {
+  try {
+    await deliver({ to, subject, html, text, cc, emailType, memberId })
+  } catch (err) {
+    if (!skipLog) {
+      await logNotification({
+        memberId:  memberId ?? null,
+        emailType: emailType ?? 'other',
+        recipient: to,
+        subject,
+        status:    'failed',
+        error:     err instanceof Error ? err.message : String(err),
+      })
+    }
+    throw err
+  }
+  if (!skipLog) {
+    // Subject + metadata only — never the body (password-reset links live there).
+    await logNotification({
+      memberId:  memberId ?? null,
+      emailType: emailType ?? 'other',
+      recipient: to,
+      subject,
+      status:    'sent',
+    })
+  }
+}
+
+async function deliver({
+  to,
+  subject,
+  html,
+  text,
+  cc,
+  emailType,
+  memberId,
+}: Omit<SendEmailParams, 'skipLog'>): Promise<void> {
   const webhookUrl = await getGasWebhookUrl()
 
   const payload = {
