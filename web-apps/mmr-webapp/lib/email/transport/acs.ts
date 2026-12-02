@@ -4,8 +4,8 @@
  *
  * Settings (SWA app settings in prod, Keychain via start-dev.sh locally):
  *   ACS_CONNECTION_STRING  endpoint=https://….communication.azure.com/;accesskey=…
- *   EMAIL_FROM             sender address on the verified domain, e.g.
- *                          notifications@mmrunners.org. The display name
+ *   EMAIL_FROM             sender address on the verified domain —
+ *                          admin@mmrunners.org (decided 12-02). The display name
  *                          ("Misty Mountain Runners") is set on the sender in
  *                          the Azure portal, not here.
  *   EMAIL_REPLY_TO         optional, defaults to admin@ — replies to a receipt
