@@ -6,6 +6,7 @@
  *  - payments.ts   — application received, payment rejected/expired, auto-match
  *  - family.ts     — family renewal, member added to family (whole-household mail)
  *  - auth.ts       — password reset
+ *  - renewal.ts    — renewal confirmed (status before → now), bilingual inline
  *  - gala.ts       — gala registration (confirmation, resume link, guest notice)
  *  - _layout.ts    — shared wrapper (`wrap`) + brand constants
  *
@@ -39,6 +40,11 @@ export {
 } from './templates/family'
 
 export { passwordResetEmailHtml } from './templates/auth'
+
+export {
+  renewalConfirmationEmailHtml,
+  type RenewalConfirmationParams,
+} from './templates/renewal'
 
 export {
   galaConfirmationEmailHtml,

@@ -35,6 +35,7 @@ import {
   passwordResetEmailHtml,
 } from './templates'
 import { GALA_TEMPLATE_PREVIEWS } from './registry-gala'
+import { RENEWAL_TEMPLATE_PREVIEWS } from './registry-renewal'
 import { RENEWAL_STAGES } from '../membership/renewal-stages'
 
 /**
@@ -45,6 +46,7 @@ export const EMAIL_TYPES = {
   welcome:                 'welcome',
   application_received:    'application_received',
   payment_confirmation:    'payment_confirmation',
+  renewal_confirmation:    'renewal_confirmation',
   donation_receipt:        'donation_receipt',
   payment_rejected:        'payment_rejected',
   payment_expired:         'payment_expired',
@@ -268,6 +270,7 @@ export const EMAIL_TEMPLATE_PREVIEWS: TemplatePreview[] = [
         expiryMins: 60,
       }),
   },
+  ...RENEWAL_TEMPLATE_PREVIEWS,
   ...GALA_TEMPLATE_PREVIEWS,
 ]
 
