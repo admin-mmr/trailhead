@@ -28,6 +28,7 @@ jest.mock('@/lib/db/members', () => ({
   getMemberById: jest.fn(),
   updateMemberProfile: jest.fn(),
 }))
+jest.mock('@/lib/db/family-size', () => ({ countFamilyMembers: jest.fn().mockResolvedValue(0) }))
 
 import { GET, PATCH } from '@/app/api/members/me/route'
 import { requireSession } from '@/lib/auth/session'
@@ -55,7 +56,7 @@ describe('GET /api/members/me', () => {
   it('returns 200 with the current session member, keyed by session.memberId', async () => {
     const res = await get()
     expect(res.status).toBe(200)
-    expect(res.body).toEqual({ ok: true, data: fakeMember })
+    expect(res.body).toEqual({ ok: true, data: { ...fakeMember, familyMemberCount: 0 } })
     expect(mockGetMemberById).toHaveBeenCalledWith('A0001')
   })
 
@@ -132,5 +133,15 @@ describe('PATCH /api/members/me', () => {
       expect(res.status).toBe(500)
       expect(mockUpdateProfile).not.toHaveBeenCalled()
     }
+  })
+})
+
+describe('GET /api/members/me — family size', () => {
+  it('a failed family count never turns a signed-in member into a 401', async () => {
+    const { countFamilyMembers } = jest.requireMock('@/lib/db/family-size')
+    countFamilyMembers.mockRejectedValueOnce(new Error('ECONNRESET'))
+    const res = await get()
+    expect(res.status).toBe(200)
+    expect(res.body.data.familyMemberCount).toBeUndefined()
   })
 })

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requireSession } from '@/lib/auth/session'
 import { getMemberById, updateMemberProfile } from '@/lib/db/members'
+import { countFamilyMembers } from '@/lib/db/family-size'
 import { z } from 'zod'
 
 export async function GET() {
@@ -8,7 +9,11 @@ export async function GET() {
     const session = await requireSession()
     const member  = await getMemberById(session.memberId)
     if (!member) return NextResponse.json({ ok: false, error: 'Not found' }, { status: 404 })
-    return NextResponse.json({ ok: true, data: member })
+    // Best-effort: this route's catch turns ANY error into a 401, and /join
+    // treats a 401 as signed out. The plan rule is enforced in
+    // /api/payments/submit regardless, so a failed count only loses the hint.
+    const familyMemberCount = await countFamilyMembers(member.familyId).catch(() => undefined)
+    return NextResponse.json({ ok: true, data: { ...member, familyMemberCount } })
   } catch {
     return NextResponse.json({ ok: false, error: 'Unauthorized' }, { status: 401 })
   }

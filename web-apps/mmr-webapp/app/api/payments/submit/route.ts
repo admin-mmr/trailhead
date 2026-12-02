@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { pool } from '@/lib/db/connection'
 import { findOrCreateMember } from '@/lib/db/members'
+import { countFamilyMembers } from '@/lib/db/family-size'
+import { allowedPlans, FAMILY_ONLY_ERROR } from '@/lib/membership/family-plan'
 import { sendApplicationReceivedEmail } from '@/lib/email/client'
 import { syncMemberToSheets, syncEventToSheets } from '@/lib/sheets/sync'
 import { nanoid } from 'nanoid'
@@ -70,6 +72,22 @@ export async function POST(req: NextRequest) {
       yearBorn:       d.yearBorn,
       nyrrRunnerName: d.nyrrRunnerName,
     })
+
+    // 1b. Family members renew together on the Family plan. The payments trigger
+    // extends everyone sharing the FamilyID whatever plan was paid, so an
+    // Individual payment here would renew the household at the $30 price.
+    // Checked BEFORE the submission exists, so no orphan row and no charge.
+    const familyMemberCount = await countFamilyMembers(member.familyId)
+    if (!allowedPlans(familyMemberCount).includes(d.plan)) {
+      return NextResponse.json(
+        {
+          error:   `${FAMILY_ONLY_ERROR.en} ${FAMILY_ONLY_ERROR.zh}`,
+          errorZh: FAMILY_ONLY_ERROR.zh,
+          code:    'family_plan_required',
+        },
+        { status: 409 }
+      )
+    }
 
     // 2. Generate unique submission ID (e.g. SUB-20250101-ABC12)
     const today   = new Date().toISOString().slice(0, 10).replace(/-/g, '')

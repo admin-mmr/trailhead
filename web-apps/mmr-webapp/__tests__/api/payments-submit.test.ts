@@ -24,6 +24,7 @@ jest.mock('@/lib/db/connection', () => ({
 jest.mock('@/lib/db/members', () => ({
   findOrCreateMember: jest.fn(),
 }))
+jest.mock('@/lib/db/family-size', () => ({ countFamilyMembers: jest.fn() }))
 jest.mock('@/lib/email/client', () => ({
   sendApplicationReceivedEmail: jest.fn(),
 }))
@@ -41,11 +42,13 @@ import { POST } from '@/app/api/payments/submit/route'
 const post = POST as unknown as (req: unknown) => Promise<{ status: number; body: any }>
 import { pool } from '@/lib/db/connection'
 import { findOrCreateMember } from '@/lib/db/members'
+import { countFamilyMembers } from '@/lib/db/family-size'
 import { sendApplicationReceivedEmail } from '@/lib/email/client'
 import { syncMemberToSheets } from '@/lib/sheets/sync'
 
 const mockGetConnection = pool.getConnection as jest.Mock
 const mockFindOrCreate = findOrCreateMember as jest.Mock
+const mockFamilyCount = countFamilyMembers as jest.Mock
 const mockSendEmail = sendApplicationReceivedEmail as jest.Mock
 const mockSyncMember = syncMemberToSheets as jest.Mock
 
@@ -81,6 +84,7 @@ beforeEach(() => {
   conn = { execute: jest.fn().mockResolvedValue([{}]), release: jest.fn() }
   mockGetConnection.mockResolvedValue(conn)
   mockFindOrCreate.mockResolvedValue(MEMBER)
+  mockFamilyCount.mockResolvedValue(0)
   mockSendEmail.mockResolvedValue(undefined)
   mockSyncMember.mockResolvedValue(undefined)
 })
@@ -227,5 +231,38 @@ describe('POST /api/payments/submit — DB errors', () => {
     const res = await post(makeReq(validBody))
     expect(res.status).toBe(500)
     expect(mockGetConnection).not.toHaveBeenCalled()
+  })
+})
+
+// ── Family members renew together (12-02: A0001 paid Individual, whole family renewed) ──
+
+describe('POST /api/payments/submit — family plan rule', () => {
+  const FAMILY_MEMBER = { ...MEMBER, familyId: 'B078' }
+
+  it.each(['individual', 'family_upgrade'])('rejects %s for a member sharing a FamilyID — before any submission row', async (plan) => {
+    mockFindOrCreate.mockResolvedValue(FAMILY_MEMBER)
+    mockFamilyCount.mockResolvedValue(2)
+    const res = await post(makeReq({ ...validBody, plan }))
+    expect(res.status).toBe(409)
+    expect(res.body.code).toBe('family_plan_required')
+    expect(res.body.error).toContain('Family plan')
+    expect(res.body.errorZh).toContain('家庭会员')
+    expect(mockFamilyCount).toHaveBeenCalledWith('B078')
+    expect(mockGetConnection).not.toHaveBeenCalled()   // no submission, so no checkout
+    expect(mockSendEmail).not.toHaveBeenCalled()
+  })
+
+  it('accepts the Family plan for that member', async () => {
+    mockFindOrCreate.mockResolvedValue(FAMILY_MEMBER)
+    mockFamilyCount.mockResolvedValue(2)
+    const res = await post(makeReq({ ...validBody, plan: 'family', amount: 50 }))
+    expect(res.status).toBe(201)
+  })
+
+  it('a lone member with a FamilyID (nobody else shares it) may still renew Individual', async () => {
+    mockFindOrCreate.mockResolvedValue(FAMILY_MEMBER)
+    mockFamilyCount.mockResolvedValue(1)
+    const res = await post(makeReq(validBody))
+    expect(res.status).toBe(201)
   })
 })

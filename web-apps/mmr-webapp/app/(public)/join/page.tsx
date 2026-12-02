@@ -72,7 +72,8 @@ export default function JoinPage() {
           )}
 
           {step === 'plan' && (
-            <PlanStep lang={lang} plan={f.plan} setPlan={f.setPlan} nextStep={f.nextStep} />
+            <PlanStep lang={lang} plan={f.plan} setPlan={f.setPlan} nextStep={f.nextStep}
+              allowedPlans={f.allowedPlans} familyMemberCount={f.familyMemberCount} />
           )}
 
           {step === 'info' && (

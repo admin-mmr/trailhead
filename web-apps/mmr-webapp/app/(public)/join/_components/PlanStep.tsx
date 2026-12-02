@@ -5,16 +5,29 @@ interface PlanStepProps {
   plan: Plan
   setPlan: (p: Plan) => void
   nextStep: () => void
+  /** Plans this member may buy — a shared family gets only 'family'. */
+  allowedPlans?: readonly Plan[]
+  familyMemberCount?: number
 }
 
-export function PlanStep({ lang, plan, setPlan, nextStep }: PlanStepProps) {
+export function PlanStep({ lang, plan, setPlan, nextStep, allowedPlans, familyMemberCount = 0 }: PlanStepProps) {
+  const plans = (Object.entries(PLANS) as [Plan, PlanInfo][])
+    .filter(([key]) => !allowedPlans || allowedPlans.includes(key))
+  const familyOnly = !!allowedPlans && allowedPlans.length === 1 && allowedPlans[0] === 'family'
   return (
     <div>
       <h2 className="text-xl font-semibold text-lantern-ink mb-6">
         {lang === 'zh' ? '选择会员套餐' : 'Choose Your Membership Plan'}
       </h2>
+      {familyOnly && (
+        <div className="mb-4 p-4 bg-lantern-gold-tint border border-lantern-gold-foil/40 rounded-xl text-sm text-lantern-ink">
+          {lang === 'zh'
+            ? `您的会籍与家人共享（共 ${familyMemberCount} 人），请选择家庭会员一起续费，全家都会一并续期。`
+            : `Your membership is shared with your family (${familyMemberCount} people), so it renews together on the Family plan — one payment covers everyone.`}
+        </div>
+      )}
       <div className="grid gap-4">
-        {(Object.entries(PLANS) as [Plan, PlanInfo][]).map(([key, p]) => (
+        {plans.map(([key, p]) => (
           <label key={key}
             className={`flex items-start gap-4 p-4 border-2 rounded-xl cursor-pointer transition-colors
               ${plan === key ? 'border-lantern-gold-foil bg-lantern-gold-tint' : 'border-lantern-line hover:border-lantern-gold-foil'}`}>
