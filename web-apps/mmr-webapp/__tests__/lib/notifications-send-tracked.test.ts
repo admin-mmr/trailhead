@@ -16,6 +16,7 @@ jest.mock('@/lib/db/notifications', () => ({
   markSent: jest.fn(),
   markFailed: jest.fn(),
   logNotification: jest.fn(),
+  recordDelivery: jest.fn(),
 }))
 
 import { sendTracked } from '@/lib/notifications/send-tracked'
@@ -25,6 +26,7 @@ import {
   markSent,
   markFailed,
   logNotification,
+  recordDelivery,
 } from '@/lib/db/notifications'
 
 const mockSendEmail = sendEmail as jest.Mock
@@ -32,6 +34,8 @@ const mockClaim = claimNotification as jest.Mock
 const mockMarkSent = markSent as jest.Mock
 const mockMarkFailed = markFailed as jest.Mock
 const mockLog = logNotification as jest.Mock
+const mockRecordDelivery = recordDelivery as jest.Mock
+const delivered = { provider: 'acs', messageId: 'op-123' }
 
 const base = {
   to: 'wei@example.com',
@@ -44,20 +48,24 @@ const base = {
 beforeEach(() => {
   jest.clearAllMocks()
   mockClaim.mockResolvedValue({ id: 42 })
-  mockSendEmail.mockResolvedValue(undefined)
+  mockSendEmail.mockResolvedValue(delivered)
 })
 
 describe('deduped sends', () => {
   it('claims before sending — never the other way round', async () => {
     const order: string[] = []
     mockClaim.mockImplementation(async () => { order.push('claim'); return { id: 42 } })
-    mockSendEmail.mockImplementation(async () => { order.push('send') })
+    mockSendEmail.mockImplementation(async () => { order.push('send'); return delivered })
 
     const outcome = await sendTracked({ ...base, dedupeKey: 'renewal:A0123:2027-03-31:T30' })
 
     expect(outcome).toEqual({ status: 'sent' })
     expect(order).toEqual(['claim', 'send'])
     expect(mockMarkSent).toHaveBeenCalledWith(42)
+    // provider stamped AFTER the row reads 'sent' (a failed stamp must not undo it)
+    expect(mockRecordDelivery).toHaveBeenCalledWith(42, delivered)
+    expect(mockMarkSent.mock.invocationCallOrder[0])
+      .toBeLessThan(mockRecordDelivery.mock.invocationCallOrder[0])
   })
 
   it('sends nothing when the claim is already taken', async () => {
@@ -95,7 +103,9 @@ describe('transactional sends (no dedupe key)', () => {
     expect(outcome).toEqual({ status: 'sent' })
     expect(mockClaim).not.toHaveBeenCalled()   // receipts must not be deduped
     expect(mockSendEmail).toHaveBeenCalledTimes(1)
-    expect(mockLog).toHaveBeenCalledWith(expect.objectContaining({ status: 'sent' }))
+    expect(mockLog).toHaveBeenCalledWith(expect.objectContaining({
+      status: 'sent', provider: 'acs', providerMessageId: 'op-123',
+    }))
   })
 
   it('logs a failure without throwing', async () => {

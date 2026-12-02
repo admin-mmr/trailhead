@@ -8,7 +8,7 @@
  */
 
 import { sendEmail, ADMIN_CC } from '../email/client'
-import { claimNotification, markFailed, markSent, logNotification } from '../db/notifications'
+import { claimNotification, markFailed, markSent, logNotification, recordDelivery } from '../db/notifications'
 import type { EmailType } from '../email/registry'
 
 export type SendOutcome =
@@ -60,14 +60,16 @@ export async function sendTracked(input: TrackedSendInput): Promise<SendOutcome>
   // No dedupe key: transactional mail. Send, then log for the audit trail.
   if (!input.dedupeKey) {
     try {
-      await sendEmail(common)
+      const delivery = await sendEmail(common)
       await logNotification({
-        memberId:  input.memberId,
-        emailType: input.emailType,
-        stage:     input.stage ?? null,
-        recipient: to,
-        subject:   input.subject,
-        status:    'sent',
+        memberId:          input.memberId,
+        emailType:         input.emailType,
+        stage:             input.stage ?? null,
+        recipient:         to,
+        subject:           input.subject,
+        status:            'sent',
+        provider:          delivery.provider,
+        providerMessageId: delivery.messageId,
       })
       return { status: 'sent' }
     } catch (err) {
@@ -97,8 +99,9 @@ export async function sendTracked(input: TrackedSendInput): Promise<SendOutcome>
   if (!claim) return { status: 'skipped', reason: 'already_sent' }
 
   try {
-    await sendEmail(common)
+    const delivery = await sendEmail(common)
     await markSent(claim.id)
+    await recordDelivery(claim.id, delivery)   // never throws — see its comment
     return { status: 'sent' }
   } catch (err) {
     // Releases the claim (dedupe_key → NULL) so the next run retries.

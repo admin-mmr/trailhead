@@ -24,6 +24,7 @@ const fetchMock = jest.fn()
 beforeEach(() => {
   jest.clearAllMocks()
   process.env.GAS_WEBHOOK_URL = 'https://script.google.com/macros/s/X/exec'
+  delete process.env.EMAIL_TRANSPORT
   fetchMock.mockResolvedValue({ ok: true, text: async () => '' })
   global.fetch = fetchMock as unknown as typeof fetch
 })
@@ -41,6 +42,7 @@ describe('sendEmail logs every send', () => {
     expect(row).toEqual({
       memberId: 'A0001', emailType: 'renewal_confirmation', recipient: 'wendy@example.com',
       subject: "You're renewed! 续费成功", status: 'sent',
+      provider: 'gas', providerMessageId: null,
     })
     expect(JSON.stringify(row)).not.toContain('secret-body')
   })
