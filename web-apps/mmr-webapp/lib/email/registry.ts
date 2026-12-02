@@ -151,6 +151,7 @@ export const EMAIL_TEMPLATE_PREVIEWS: TemplatePreview[] = [
         members:    SAMPLE_FAMILY,
         paidByName: 'Mei Chen',
         planLabel:  'Family Membership',
+        payment:    { amount: 50, paidOn: SAMPLE.paidOn, method: 'Stripe' },
       }),
   },
   {

@@ -45,6 +45,8 @@ export async function notifyFamilyRenewal(params: {
   payerMemberId: string
   expiresAt:     string
   planLabel?:    string
+  /** Amount + date, shown to every member alongside who paid. */
+  payment?:      { amount: number; paidOn: string; method?: string }
   dedupeSuffix?: string
   testMode?:     boolean
   /** Skip the payer, who is getting a receipt with the same information. */
@@ -68,13 +70,15 @@ export async function notifyFamilyRenewal(params: {
       result.recipients += 1
       const outcome = await sendTracked({
         to:        member.email,
-        subject:   'Your MMR family membership is renewed',
+        subject:   `${params.testMode ? '[TEST] ' : ''}Your MMR family membership is renewed 家庭会员已续费`
+                 + (payerName ? ` — paid by ${payerName}` : ''),
         html:      familyRenewalEmailHtml({
           firstName:  member.firstName,
           expiresAt:  params.expiresAt,
           members:    toRosterEntries(roster, member.memberId),
           paidByName: payerName,
           planLabel:  params.planLabel,
+          payment:    params.payment,
           testMode:   params.testMode,
         }),
         emailType: EMAIL_TYPES.family_renewal,

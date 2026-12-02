@@ -140,3 +140,19 @@ describe('renewal email template', () => {
     expect(wasLapsed(null, null, '2026-12-01')).toBe(true)
   })
 })
+
+describe('renewal email — family payer sees who the payment covered', () => {
+  const base = {
+    firstName: 'Wendy', memberId: 'A0001', planLabel: 'Family Membership',
+    previousStatus: 'active', previousExpiresAt: '2027-03-31', newExpiresAt: '2028-03-31',
+    amount: 50, paymentMethod: 'Stripe', referenceId: 'pi_1', paidOn: '2026-12-02',
+  }
+  it('lists everyone covered', () => {
+    const html = renewalConfirmationEmailHtml({ ...base, coveredMembers: ['Wendy Zhou', 'Lei Wang'] })
+    expect(html).toContain('This payment covers your whole family')
+    expect(html).toContain('Wendy Zhou · Lei Wang')
+  })
+  it('no covers block for an individual', () => {
+    expect(renewalConfirmationEmailHtml(base)).not.toContain('This payment covers')
+  })
+})

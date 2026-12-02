@@ -178,3 +178,34 @@ describe('notifyFamilyRosterChange', () => {
     expect(result.errors).toEqual(['A0002: bad address'])
   })
 })
+
+// ── Who paid and how much (12-02) — every relative sees the same facts ────────
+
+describe('notifyFamilyRenewal — payer + amount in every copy', () => {
+  beforeEach(() => mockRosterForMember.mockResolvedValue(FAMILY))
+
+  it('names the payer and the amount in each relative’s email and subject', async () => {
+    await notifyFamilyRenewal({
+      payerMemberId: 'A0001', expiresAt: '2028-03-31', planLabel: 'Family Membership',
+      payment: { amount: 50, paidOn: '2026-12-02', method: 'Stripe' }, skipPayer: true,
+    })
+    expect(mockSend).toHaveBeenCalledTimes(2)
+    for (const [msg] of mockSend.mock.calls) {
+      expect(msg.subject).toContain('paid by Wei Chen')
+      expect(msg.subject).toContain('家庭会员已续费')
+      expect(msg.html).toContain('<strong>Wei Chen</strong> paid')
+      expect(msg.html).toContain('$50.00')
+      expect(msg.html).toContain('December 2, 2026')
+      expect(msg.html).toContain('支付了')
+    }
+  })
+
+  it('escapes names that come from the database', async () => {
+    mockRosterForMember.mockResolvedValue([member('A0001', '<b>x</b>'), member('A0002', 'Mei')])
+    await notifyFamilyRenewal({
+      payerMemberId: 'A0001', expiresAt: '2028-03-31',
+      payment: { amount: 50, paidOn: '2026-12-02' }, skipPayer: true,
+    })
+    expect(mockSend.mock.calls[0][0].html).not.toContain('<b>x</b>')
+  })
+})

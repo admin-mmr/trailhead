@@ -31,6 +31,7 @@ import {
 } from '@/lib/email/client'
 import { trackException } from '@/lib/telemetry'
 import { notifyFamilyRenewal } from '@/lib/notifications/family'
+import { getFamilyRosterForMember } from '@/lib/db/renewals'
 import { MEMBERSHIP_PRICING } from '@/lib/db/config'
 import { APP_URL } from '@/lib/email/_layout'
 
@@ -99,9 +100,15 @@ export async function sendFulfillmentEmail(input: FulfillmentEmailInput): Promis
       // Existing member renewing or upgrading: show where they stood and where
       // they stand now. previousStatus is only undefined for callers that did
       // not read the prior row — they keep the plain receipt below.
+      // Family payer: list everyone this payment covered (others get their own notice)
+      const roster = await getFamilyRosterForMember(input.memberId).catch(() => [])
+      const coveredMembers = roster.length >= 2
+        ? roster.map((m) => `${m.firstName} ${m.lastName}`.trim() || m.memberId)
+        : undefined
       await sendRenewalConfirmationEmail({
         to,
         firstName,
+        coveredMembers,
         memberId:          input.memberId,
         planLabel:         input.paymentType,
         previousStatus:    input.previousStatus ?? null,
@@ -136,6 +143,7 @@ export async function sendFulfillmentEmail(input: FulfillmentEmailInput): Promis
       await notifyFamilyRenewal({
         payerMemberId: input.memberId,
         expiresAt,
+        payment:       { amount: input.amount, paidOn, method: input.paymentMethod },
         planLabel:     input.paymentType,
         dedupeSuffix:  input.referenceId,
         testMode,

@@ -15,6 +15,7 @@
 
 import { APP_URL, PORTAL, wrap } from '../_layout'
 import { formatLongDate } from '../../date'
+import { esc } from './gala'
 
 export interface FamilyRosterEntry {
   memberId:  string
@@ -26,8 +27,9 @@ export interface FamilyRosterEntry {
   isNew?: boolean
 }
 
+// Escaped: names come from the members table, and this block lands in HTML mail.
 function fullName(m: FamilyRosterEntry): string {
-  return `${m.firstName} ${m.lastName}`.trim()
+  return esc(`${m.firstName} ${m.lastName}`.trim())
 }
 
 /**
@@ -46,7 +48,7 @@ export function familyRosterBlock(members: FamilyRosterEntry[]): string {
       </td>
       <td style="padding:8px 0;font-size:13px;color:#888;font-family:monospace;text-align:right;
                  border-bottom:1px solid #f0f0f0;">
-        ${m.memberId}
+        ${esc(m.memberId)}
       </td>
     </tr>
   `).join('')
@@ -78,10 +80,27 @@ export function familyRenewalEmailHtml(params: {
   /** Who paid — omitted when we can't attribute it. */
   paidByName?: string
   planLabel?:  string
+  /** What was paid, shown to every member so the household sees the same facts. */
+  payment?:    { amount: number; paidOn: string; method?: string }
   testMode?:   boolean
 }): string {
-  const { firstName, expiresAt, members, paidByName, planLabel, testMode } = params
-  const expiry = formatLongDate(expiresAt)
+  const { expiresAt, members, planLabel, testMode, payment } = params
+  const firstName  = esc(params.firstName)
+  const paidByName = params.paidByName ? esc(params.paidByName) : undefined
+  const expiry     = formatLongDate(expiresAt)
+  const expiryZh   = formatLongDate(expiresAt, 'zh-CN') || expiresAt
+  const paidLine = payment ? `
+    <div style="background:#f8f6ff;border:1px solid #e9e3ff;border-radius:12px;padding:14px 18px;margin-bottom:24px;">
+      <p style="margin:0;font-size:14px;color:#333;">
+        <strong>${paidByName ?? 'A family member'}</strong> paid
+        <strong>$${payment.amount.toFixed(2)}</strong>${planLabel ? ` for the ${esc(planLabel)}` : ''}
+        on ${formatLongDate(payment.paidOn) || payment.paidOn}${payment.method ? ` (${esc(payment.method)})` : ''}.
+      </p>
+      <p style="margin:4px 0 0;font-size:13px;color:#666;">
+        ${paidByName ?? '一位家庭成员'} 于 ${formatLongDate(payment.paidOn, 'zh-CN') || payment.paidOn}
+        支付了 <strong>$${payment.amount.toFixed(2)}</strong>，为全家续费。
+      </p>
+    </div>` : ''
 
   return wrap(firstName, `
     ${testMode ? `
@@ -106,6 +125,8 @@ export function familyRenewalEmailHtml(params: {
       <p style="margin:6px 0 0;font-size:22px;font-weight:700;color:#2e7d32;">${expiry}</p>
     </div>
 
+    ${paidLine}
+
     ${familyRosterBlock(members)}
 
     <p style="color:#555;margin:0 0 16px;">
@@ -117,7 +138,7 @@ export function familyRenewalEmailHtml(params: {
       View My Membership →
     </a>
     <p style="font-size:13px;color:#888;margin:24px 0 0;">
-      您的家庭会员资格已续费成功，有效期至 ${expiry}。以上全部家庭成员均已激活，无需再次操作。
+      您的家庭会员资格已续费成功，有效期至 ${expiryZh}。${paidByName ? `由 ${paidByName} 付款。` : ''}以上全部家庭成员均已激活，无需再次操作。
     </p>
   `)
 }
