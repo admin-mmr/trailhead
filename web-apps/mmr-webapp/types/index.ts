@@ -32,6 +32,8 @@ export interface Member {
   status: MemberStatus
   expiresAt?: string        // ISO date
   familyId?: string         // VARCHAR(10) e.g. "F0001" — shared by all members in a family
+  /** Members sharing familyId, self included (GET /api/members/me only). */
+  familyMemberCount?: number
   createdAt: string
   /**
    * bcrypt hash of the member's password.
