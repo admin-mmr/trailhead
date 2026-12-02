@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { galaTokenKey, type GalaCartResponse } from '@/lib/gala-shared'
 
-export interface GuestForm { firstName: string; lastName: string; memberId: string }
+export interface GuestForm { firstName: string; lastName: string; memberId: string; email: string }
 export interface CartForm {
   firstName: string
   lastName:  string
@@ -55,7 +55,7 @@ function formFromResponse(d: GalaCartResponse): CartForm {
       firstName: c.firstName, lastName: c.lastName, email: c.email, wechatId: c.wechatId ?? '',
       team: c.team ?? '', memberId: c.attendees.find(a => a.isRegistrant)?.memberId ?? '',
       guests: c.attendees.filter(a => !a.isRegistrant)
-        .map(a => ({ firstName: a.firstName, lastName: a.lastName, memberId: a.memberId ?? '' })),
+        .map(a => ({ firstName: a.firstName, lastName: a.lastName, memberId: a.memberId ?? '', email: a.email ?? '' })),
       donation: c.donation ? String(c.donation) : '',
     }
   }
@@ -126,7 +126,7 @@ export function useGalaCart(slug: string) {
   const body = useCallback(() => JSON.stringify({
     firstName: form.firstName, lastName: form.lastName, email: form.email,
     wechatId: form.wechatId || null, team: form.team || null, memberId: form.memberId || null,
-    guests: form.guests.map(g => ({ ...g, memberId: g.memberId || null })),
+    guests: form.guests.map(g => ({ ...g, memberId: g.memberId || null, email: g.email.trim() || null })),
     donation: Math.max(0, Math.round((parseFloat(form.donation) || 0) * 100) / 100),
   }), [form])
 

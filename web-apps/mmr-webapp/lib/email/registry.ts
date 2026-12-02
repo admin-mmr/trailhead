@@ -56,7 +56,7 @@ export const EMAIL_TYPES = {
   password_reset:          'password_reset',
   gala_confirmation:       'gala_confirmation',
   gala_resume_link:        'gala_resume_link',
-  gala_guest_notice:       'gala_guest_notice',
+  gala_guest_confirmation: 'gala_guest_confirmation',
   gala_pay_reminder:       'gala_pay_reminder',
 } as const
 

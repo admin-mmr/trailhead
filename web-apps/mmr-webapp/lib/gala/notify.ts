@@ -8,10 +8,10 @@ import { pool } from '@/lib/db/connection'
 import { sendEmail } from '@/lib/email/client'
 import { APP_URL } from '@/lib/email/_layout'
 import {
-  galaConfirmationEmailHtml, galaGuestNoticeEmailHtml, galaResumeLinkEmailHtml,
+  galaConfirmationEmailHtml, galaResumeLinkEmailHtml,
 } from '@/lib/email/templates'
 import { EMAIL_TYPES } from '@/lib/email/registry'
-import { getAttendees, getOrder, type GalaEventRow, type GalaOrderRow } from '@/lib/db/gala'
+import { getAttendees, getOrder, type GalaAttendeeRow, type GalaEventRow, type GalaOrderRow } from '@/lib/db/gala'
 
 /** One resume-link email per address per this many minutes (anti-spam: the form is public). */
 export const RESUME_EMAIL_COOLDOWN_MIN = 10
@@ -53,10 +53,51 @@ export async function sendResumeLink(ev: GalaEventRow, order: GalaOrderRow, toke
   }
 }
 
+export interface GalaRecipient { to: string; firstName: string; memberId: string | null; guest: boolean }
+
 /**
- * After a paid webhook: confirmation to the registrant, and a short notice to
- * every OTHER club member on the order (looked up by verified MemberID, so we
- * only mail addresses the club already holds — never one typed into the form).
+ * Who gets the confirmation for a paid order: the registrant, then every guest
+ * on it — at the email typed on the form, else (members only) the address on
+ * file, found by VERIFIED MemberID so a typed ID can't route mail to a stranger.
+ * One copy per address. A test run never mails a member's on-file address:
+ * that would tell a real member they were registered for the gala.
+ */
+export function galaRecipients(
+  order: Pick<GalaOrderRow, 'email' | 'firstName' | 'ownerMemberId'>,
+  attendees: Pick<GalaAttendeeRow, 'isRegistrant' | 'firstName' | 'email' | 'memberId'>[],
+  onFile: Map<string, string>,
+  isTest: boolean,
+): GalaRecipient[] {
+  const seen = new Set<string>()
+  const out: GalaRecipient[] = []
+  const add = (to: string | null | undefined, firstName: string, memberId: string | null, guest: boolean) => {
+    const addr = to?.trim()
+    if (!addr || seen.has(addr.toLowerCase())) return
+    seen.add(addr.toLowerCase())
+    out.push({ to: addr, firstName, memberId, guest })
+  }
+  add(order.email, order.firstName, order.ownerMemberId, false)
+  for (const a of attendees) {
+    if (a.isRegistrant) continue
+    add(a.email || (!isTest && a.memberId ? onFile.get(a.memberId) : null), a.firstName, a.memberId, true)
+  }
+  return out
+}
+
+/** Names of everyone on the registration's PAID orders (root + top-ups), in order. */
+async function groupNames(rootOrderId: string): Promise<string[]> {
+  const [rows] = await pool.execute<RowDataPacket[]>(
+    `SELECT a.first_name, a.last_name
+       FROM gala_attendees a JOIN gala_orders o ON o.order_id = a.order_id
+      WHERE (o.order_id = ? OR o.parent_order_id = ?) AND o.status = 'paid'
+      ORDER BY o.paid_at, a.position`, [rootOrderId, rootOrderId])
+  return rows.map(r => `${r.first_name} ${r.last_name}`)
+}
+
+/**
+ * After a paid webhook (or a simulated test payment): the full confirmation —
+ * names, prices, receipt, order number — to everyone in the group who has an
+ * address. Guests' copies say who registered them and carry no manage button.
  */
 export async function sendGalaPaidEmails(orderId: string, livemode: boolean): Promise<void> {
   try {
@@ -67,61 +108,53 @@ export async function sendGalaPaidEmails(orderId: string, livemode: boolean): Pr
          FROM gala_events WHERE id = ?`, [order.eventId])
     const ev = evRows[0]
     if (!ev) return
+    const isTest = Number(ev.is_test) === 1
     const title = ev.title_zh ? `${ev.title_en} · ${ev.title_zh}` : String(ev.title_en)
     const attendees = await getAttendees(orderId)
 
-    await sendEmail({
-      to:        order.email,
-      subject:   `${livemode ? '' : '[TEST] '}You’re registered — ${ev.title_en} · 年会报名成功`,
-      html:      galaConfirmationEmailHtml({
-        firstName:   order.firstName,
-        eventTitle:  title,
-        eventDate:   String(ev.event_date),
-        orderId,
-        attendees:   attendees.map(a => ({ name: `${a.firstName} ${a.lastName}`, priceType: a.priceType, price: a.price })),
-        ticketTotal: order.ticketTotal ?? 0,
-        donation:    order.donation,
-        total:       order.total ?? 0,
-        // Anonymous registrants come back through the link in their draft email;
-        // this confirmation stays tokenless so it is safe to forward.
-        manageUrl:   galaPageUrl(String(ev.slug)),
-        isTopUp:     order.parentOrderId != null,
-        testMode:    !livemode,
-      }),
-      emailType: EMAIL_TYPES.gala_confirmation,
-      memberId:  order.ownerMemberId ?? undefined,
-    })
+    const memberIds = attendees.filter(a => !a.isRegistrant && !a.email && a.memberId).map(a => a.memberId!)
+    const onFile = new Map<string, string>()
+    if (memberIds.length && !isTest) {
+      const [members] = await pool.execute<RowDataPacket[]>(
+        `SELECT MemberID, Email FROM members
+          WHERE MemberID IN (${memberIds.map(() => '?').join(',')}) AND Email IS NOT NULL AND Email <> ''`,
+        memberIds)
+      for (const m of members) onFile.set(String(m.MemberID), String(m.Email))
+    }
 
-    // A test run must not tell real members they were registered for the gala.
-    if (Number(ev.is_test) === 1) return
-
-    const registrantId = attendees.find(a => a.isRegistrant)?.memberId ?? order.ownerMemberId
-    const guestIds = attendees.map(a => a.memberId).filter((id): id is string => !!id && id !== registrantId)
-    if (!guestIds.length) return
-
-    const [members] = await pool.execute<RowDataPacket[]>(
-      `SELECT MemberID, FirstName, Email FROM members
-        WHERE MemberID IN (${guestIds.map(() => '?').join(',')}) AND Email IS NOT NULL AND Email <> ''`,
-      guestIds)
-    for (const m of members) {
-      if (String(m.Email).toLowerCase() === order.email.toLowerCase()) continue
+    const group = order.parentOrderId ? await groupNames(order.parentOrderId) : undefined
+    const registrant = `${order.firstName} ${order.lastName}`.trim()
+    // In parallel: the webhook awaits this, and a slow mail relay must not run it into Stripe's timeout.
+    await Promise.all(galaRecipients(order, attendees, onFile, isTest).map(async r => {
       try {
         await sendEmail({
-          to:        String(m.Email),
-          subject:   `${livemode ? '' : '[TEST] '}You’re on the list — ${ev.title_en} · 您已被报名参加年会`,
-          html:      galaGuestNoticeEmailHtml({
-            firstName:      String(m.FirstName ?? ''),
-            registrantName: `${order.firstName} ${order.lastName}`.trim(),
-            eventTitle:     title,
-            eventDate:      String(ev.event_date),
+          to:        r.to,
+          subject:   `${livemode ? '' : '[TEST] '}You’re registered — ${ev.title_en} · 年会报名成功`,
+          html:      galaConfirmationEmailHtml({
+            firstName:    r.firstName,
+            eventTitle:   title,
+            eventDate:    String(ev.event_date),
+            orderId,
+            attendees:    attendees.map(a => ({ name: `${a.firstName} ${a.lastName}`, priceType: a.priceType, price: a.price })),
+            ticketTotal:  order.ticketTotal ?? 0,
+            donation:     order.donation,
+            total:        order.total ?? 0,
+            // Anonymous registrants come back through the link in their draft email;
+            // this confirmation stays tokenless so it is safe to forward.
+            manageUrl:    galaPageUrl(String(ev.slug)),
+            isTopUp:      order.parentOrderId != null,
+            testMode:     !livemode,
+            registeredBy: r.guest ? registrant : undefined,
+            groupNames:   group,
           }),
-          emailType: EMAIL_TYPES.gala_guest_notice,
-          memberId:  String(m.MemberID),
+          emailType: r.guest ? EMAIL_TYPES.gala_guest_confirmation : EMAIL_TYPES.gala_confirmation,
+          memberId:  r.memberId ?? undefined,
         })
       } catch (err) {
-        console.error(`[gala/notify] guest notice to ${m.MemberID} failed:`, err)
+        // One bad address must not stop the rest of the group's emails.
+        console.error(`[gala/notify] confirmation to ${r.guest ? 'guest' : 'registrant'} of ${orderId} failed:`, err)
       }
-    }
+    }))
   } catch (err) {
     console.error('[gala/notify] paid emails failed:', err)
   }

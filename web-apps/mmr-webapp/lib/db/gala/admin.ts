@@ -79,7 +79,7 @@ export interface AdminOrder {
   createdAt:     string
   paidAt:        string | null
   remindedAt:    string | null
-  attendees:     { firstName: string; lastName: string; memberId: string | null; priceType: PriceType; price: number }[]
+  attendees:     { firstName: string; lastName: string; email: string | null; memberId: string | null; priceType: PriceType; price: number }[]
 }
 
 export async function listGalaOrders(ev: GalaEventRow): Promise<AdminOrder[]> {
@@ -89,14 +89,14 @@ export async function listGalaOrders(ev: GalaEventRow): Promise<AdminOrder[]> {
             (o.status = 'checkout' AND (o.checkout_expires_at IS NULL OR o.checkout_expires_at <= UTC_TIMESTAMP())) AS hold_lapsed
        FROM gala_orders o WHERE o.event_id = ? ORDER BY o.created_at DESC`, [ev.id])
   const [people] = await pool.execute<RowDataPacket[]>(
-    `SELECT a.order_id, a.first_name, a.last_name, a.member_id, a.price_type, a.price
+    `SELECT a.order_id, a.first_name, a.last_name, a.email, a.member_id, a.price_type, a.price
        FROM gala_attendees a JOIN gala_orders o ON o.order_id = a.order_id
       WHERE o.event_id = ? ORDER BY a.order_id, a.position`, [ev.id])
 
   const byOrder = new Map<string, AdminOrder['attendees']>()
   for (const p of people) {
     const list = byOrder.get(p.order_id) ?? []
-    list.push({ firstName: p.first_name, lastName: p.last_name, memberId: p.member_id ?? null,
+    list.push({ firstName: p.first_name, lastName: p.last_name, email: p.email ?? null, memberId: p.member_id ?? null,
                 priceType: p.price_type, price: Number(p.price) })
     byOrder.set(p.order_id, list)
   }
@@ -202,7 +202,7 @@ export async function markReminded(orderId: string): Promise<void> {
 /** Paid attendees, one row each — for the CSV export (name tags, seating, check-in). */
 export async function paidAttendeeRows(ev: GalaEventRow) {
   const [rows] = await pool.execute<RowDataPacket[]>(
-    `SELECT o.order_id, a.position, a.first_name, a.last_name, a.member_id, a.price_type, a.price,
+    `SELECT o.order_id, a.position, a.first_name, a.last_name, a.email AS guest_email, a.member_id, a.price_type, a.price,
             o.first_name AS reg_first, o.last_name AS reg_last, o.email, o.wechat_id, o.team,
             DATE_FORMAT(o.paid_at, '%Y-%m-%dT%H:%i:%sZ') AS paid_at
        FROM gala_attendees a JOIN gala_orders o ON o.order_id = a.order_id

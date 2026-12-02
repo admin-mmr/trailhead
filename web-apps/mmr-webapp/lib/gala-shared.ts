@@ -69,6 +69,8 @@ export interface GalaEventPublic {
 export interface CartAttendeeInput {
   firstName: string
   lastName:  string
+  /** optional — where the guest's own confirmation goes */
+  email?:    string | null
   memberId?: string | null
 }
 
@@ -89,6 +91,7 @@ export interface PricedAttendee {
   isRegistrant: boolean
   firstName:    string
   lastName:     string
+  email?:       string | null
   /** verified MemberID only; null for non-members and failed checks */
   memberId:     string | null
   check:        MemberCheck

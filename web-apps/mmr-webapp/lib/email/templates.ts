@@ -43,7 +43,6 @@ export { passwordResetEmailHtml } from './templates/auth'
 export {
   galaConfirmationEmailHtml,
   galaResumeLinkEmailHtml,
-  galaGuestNoticeEmailHtml,
   galaPayReminderEmailHtml,
   type GalaEmailAttendee,
 } from './templates/gala'
