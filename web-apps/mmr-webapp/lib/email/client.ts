@@ -1,6 +1,6 @@
 /**
- * Email client for MMR webapp — sends via GAS webhook
- * All emails route through Google Apps Script for unified sending.
+ * Email client for MMR webapp — templates + logging. Who actually delivers the
+ * mail (Apps Script or Azure Communication Services) is ./transport's job.
  */
 
 import {
@@ -16,7 +16,7 @@ import {
   renewalConfirmationEmailHtml,
   type RenewalConfirmationParams,
 } from './templates'
-import { getConfigValue } from '@/lib/db/config'
+import { getTransport, type DeliveryResult } from './transport'
 import { logNotification } from '@/lib/db/notifications'
 import { formatLongDate } from '@/lib/date'
 
@@ -42,24 +42,15 @@ interface SendEmailParams {
   skipLog?: boolean
 }
 
-// The SWA app settings never had GAS_WEBHOOK_URL, so every webapp email threw
-// here and callers that swallow errors (the Stripe webhook) sent nothing —
-// found 12-01 when the first live renewal got no confirmation. Fall back to
-// the same config row the Flask admin uses (webhook_client.py), so both apps
-// send through one Apps Script deployment and there is one place to change it.
-async function getGasWebhookUrl(): Promise<string> {
-  const fromEnv = process.env.GAS_WEBHOOK_URL?.trim()
-  if (fromEnv) return fromEnv
-  let fromConfig = ''
-  try {
-    fromConfig = (await getConfigValue('SheetsWebhookUrl', '')).trim()
-  } catch {
-    // DB unreachable — fall through to the explicit error below
-  }
-  if (fromConfig) return fromConfig
-  throw new Error('GAS_WEBHOOK_URL not set in environment (and no config.SheetsWebhookUrl)')
-}
-
+/**
+ * Send one email through the configured transport (EMAIL_TRANSPORT — see
+ * ./transport) and log it to notification_log, sent or failed.
+ *
+ * CC is opt-in. It used to fall back to ADMIN_CC for every email, which put
+ * password-reset mail — a live, unexpired token link — in the admin inbox,
+ * and sent the admin a duplicate of every admin-list notification. Callers
+ * that want the club copy pass it explicitly; the helpers below all do.
+ */
 export async function sendEmail({
   to,
   subject,
@@ -69,9 +60,21 @@ export async function sendEmail({
   emailType,
   memberId,
   skipLog,
-}: SendEmailParams): Promise<void> {
+}: SendEmailParams): Promise<DeliveryResult> {
+  let result: DeliveryResult
+  let provider: string | null = null
   try {
-    await deliver({ to, subject, html, text, cc, emailType, memberId })
+    const transport = getTransport()
+    provider = transport.provider
+    result = await transport.send({
+      to,
+      subject,
+      html,
+      text,
+      cc: cc ? (Array.isArray(cc) ? cc : cc.split(',').map((a) => a.trim()).filter(Boolean)) : undefined,
+      emailType,
+      memberId,
+    })
   } catch (err) {
     if (!skipLog) {
       await logNotification({
@@ -81,6 +84,7 @@ export async function sendEmail({
         subject,
         status:    'failed',
         error:     err instanceof Error ? err.message : String(err),
+        provider,
       })
     }
     throw err
@@ -88,54 +92,16 @@ export async function sendEmail({
   if (!skipLog) {
     // Subject + metadata only — never the body (password-reset links live there).
     await logNotification({
-      memberId:  memberId ?? null,
-      emailType: emailType ?? 'other',
-      recipient: to,
+      memberId:          memberId ?? null,
+      emailType:         emailType ?? 'other',
+      recipient:         to,
       subject,
-      status:    'sent',
+      status:            'sent',
+      provider:          result.provider,
+      providerMessageId: result.messageId,
     })
   }
-}
-
-async function deliver({
-  to,
-  subject,
-  html,
-  text,
-  cc,
-  emailType,
-  memberId,
-}: Omit<SendEmailParams, 'skipLog'>): Promise<void> {
-  const webhookUrl = await getGasWebhookUrl()
-
-  const payload = {
-    action: 'email_send',
-    to,
-    subject,
-    html_content: html,
-    text_content: text || undefined,
-    // CC is opt-in. It used to fall back to ADMIN_CC for every email, which put
-    // password-reset mail — a live, unexpired token link — in the admin inbox,
-    // and sent the admin a duplicate of every admin-list notification. Callers
-    // that want the club copy pass it explicitly; the helpers below all do.
-    cc: cc ? (Array.isArray(cc) ? cc.join(',') : cc) : undefined,
-    email_type: emailType,
-    member_id: memberId,
-  }
-
-  const response = await fetch(webhookUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(30000),
-  })
-
-  if (!response.ok) {
-    const errorText = await response.text()
-    throw new Error(
-      `GAS webhook failed: ${response.status} ${response.statusText} - ${errorText}`
-    )
-  }
+  return result
 }
 
 // ── Welcome / membership activated ────────────────────────────────────────────

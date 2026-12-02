@@ -126,6 +126,15 @@ else
   echo "    then: security add-generic-password -U -a \"\$USER\" -s MMR_STRIPE_WEBHOOK_SECRET -w 'whsec_…'"
 fi
 
+# ── 3.55 Email transport (Azure Communication Services) ──────
+# EMAIL_TRANSPORT stays 'gas' unless set. ⚠️ Local dev talks to PROD data —
+# with acs selected, a local /join really emails the address you type.
+ACS=$(security find-generic-password -s "MMR_ACS_CONNECTION_STRING" -w 2>/dev/null || true)
+if [[ -n "$ACS" ]]; then
+  export ACS_CONNECTION_STRING="$ACS"
+  echo "✓  ACS_CONNECTION_STRING set from Keychain (EMAIL_TRANSPORT=${EMAIL_TRANSPORT:-gas})"
+fi
+
 # ── 3.6 Session signing secrets (required for ANY local sign-in) ──
 # AUTH_SECRET signs NextAuth's own cookies; JWT_SECRET signs the app session
 # cookie that middleware.ts + lib/auth/session.ts verify. Without them every

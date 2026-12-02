@@ -136,7 +136,7 @@ Create `.env.local` in this directory (git-ignored) with:
 DATABASE_URL=mysql://mmradmin:YOUR_PASSWORD@mmr-mysql-v4.mysql.database.azure.com:3306/mmrdb?ssl=true
 JWT_SECRET=your-long-random-string-here
 AZURE_STORAGE_CONNECTION_STRING=...
-AZURE_COMM_CONNECTION_STRING=...
+ACS_CONNECTION_STRING=...   # only with EMAIL_TRANSPORT=acs
 ```
 
 Copy from `.env.example` if you need a template.

@@ -1,3 +1,7 @@
+### 12-02 UTC — Family members can only renew on the Family plan
+Changed: A0001 (family B078, 2 people) paid $30 Individual and the trigger renewed BOTH members (+$20 upgrade later → correct $50 total, no fix needed). Rule in `lib/membership/family-plan.ts`: 2+ members sharing a FamilyID → 'family' only. `/join` shows only Family + bilingual note (`familyMemberCount` on `/api/members/me`, best-effort); `/api/payments/submit` 409s `family_plan_required` before any submission. Keyed on shared FamilyID, not `Type` (data inconsistent).
+Status: jest 1172 + tsc + build green; 89 active members affected. Next: merge; PR #62 still pending + A0201 manual resend.
+
 ### 12-01 21:30 UTC — Gala: full confirmation to everyone in the group + V041 applied
 Changed: V041 applied + verified; `gala-2027` hidden (draft) pending test run; schema snapshot + integration DDL regenerated. New `MIGRATION_V042` (`gala_attendees.email`), optional guest email on the form, `galaRecipients()` mails registrant + every guest (typed email, else member on-file) the full confirmation in parallel; guest notice template replaced by `gala_guest_confirmation`.
 Then tester feedback: seats hidden unless ≤20, time/venue/highlights on page + email (folded into V042), live member-ID check endpoint.

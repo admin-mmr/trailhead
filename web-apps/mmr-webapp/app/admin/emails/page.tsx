@@ -76,6 +76,11 @@ function Row({ r, showMember }: { r: EmailLogRow; showMember: boolean }) {
       <td className="px-3 py-2 whitespace-nowrap text-gray-700">{utcToNewYork(r.sentAtUtc)}</td>
       <td className="px-3 py-2">
         <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${STATUS_STYLE[r.status] ?? ''}`}>{r.status}</span>
+        {r.provider && (
+          <p className="text-xs text-gray-500 mt-1" title={r.providerMessageId ?? undefined}>
+            via {r.provider === 'acs' ? 'Azure' : r.provider === 'gas' ? 'Apps Script' : r.provider}
+          </p>
+        )}
         {r.error && <p className="text-xs text-red-700 mt-1 max-w-xs break-words">{r.error}</p>}
       </td>
       <td className="px-3 py-2 text-gray-700">{r.emailType}{r.stage ? ` · ${r.stage}` : ''}</td>

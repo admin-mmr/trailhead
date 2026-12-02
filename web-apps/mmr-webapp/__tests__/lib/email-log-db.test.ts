@@ -4,7 +4,7 @@
 jest.mock('@/lib/db/connection', () => ({ pool: { execute: jest.fn() } }))
 
 import { pool } from '@/lib/db/connection'
-import { logNotification } from '@/lib/db/notifications'
+import { logNotification, recordDelivery } from '@/lib/db/notifications'
 import { searchEmailLog } from '@/lib/db/email-log'
 
 const exec = pool.execute as jest.Mock
@@ -62,5 +62,42 @@ describe('searchEmailLog', () => {
     exec.mockResolvedValueOnce([[]]).mockResolvedValueOnce([[]])
     await searchEmailLog("x' OR 1=1 --")
     expect(exec.mock.calls[1][0]).not.toContain('1=1')
+  })
+})
+
+// MIGRATION_V043 adds notification_log.provider/provider_message_id. Code may
+// deploy before the SQL runs, so every touch of those columns must degrade.
+describe('provider columns before V043 is applied', () => {
+  const badField = () => Object.assign(new Error("Unknown column 'provider'"), { code: 'ER_BAD_FIELD_ERROR' })
+
+  it('logNotification writes the provider when the columns exist', async () => {
+    exec.mockResolvedValueOnce([{}])
+    await logNotification({
+      memberId: null, emailType: 'welcome', recipient: 'r@x.org', provider: 'acs', providerMessageId: 'op-1',
+    })
+    expect(exec).toHaveBeenCalledTimes(1)
+    expect(exec.mock.calls[0][0]).toContain('provider_message_id')
+    expect(exec.mock.calls[0][1].slice(-2)).toEqual(['acs', 'op-1'])
+  })
+
+  it('logNotification retries without the columns, keeping the row', async () => {
+    exec.mockRejectedValueOnce(badField()).mockResolvedValueOnce([{}])
+    await logNotification({ memberId: null, emailType: 'welcome', recipient: 'r@x.org', provider: 'acs' })
+    expect(exec).toHaveBeenCalledTimes(2)
+    expect(exec.mock.calls[1][0]).not.toContain('provider')
+  })
+
+  it('recordDelivery never throws — a failed stamp must not undo a sent row', async () => {
+    exec.mockRejectedValueOnce(badField())
+    await expect(recordDelivery(42, { provider: 'acs', messageId: 'op' })).resolves.toBeUndefined()
+    exec.mockRejectedValueOnce(new Error('ECONNRESET'))
+    await expect(recordDelivery(42, { provider: 'acs', messageId: 'op' })).resolves.toBeUndefined()
+  })
+
+  it('searchEmailLog still loads the page without the columns', async () => {
+    exec.mockRejectedValueOnce(badField()).mockResolvedValueOnce([[{ recipient: 'r@x.org', provider: null }]])
+    const result = await searchEmailLog('')
+    expect(result.rows).toHaveLength(1)
+    expect(exec.mock.calls[1][0]).toContain('NULL AS provider')
   })
 })

@@ -10,7 +10,7 @@
  *      after would let two overlapping runs both send and then both log.
  *   2. the caller sends the mail.
  *   3. markSent() / markFailed() settle the row. markFailed CLEARS dedupe_key,
- *      which releases the claim so the next run retries: a GAS timeout must not
+ *      which releases the claim so the next run retries: a send failure must not
  *      silently consume a member's only notice. Several NULLs coexist happily
  *      under a UNIQUE index in MySQL.
  */
@@ -85,12 +85,10 @@ export async function markFailed(id: number, error: unknown): Promise<void> {
   )
 }
 
-/**
- * Log a send that has no dedupe semantics (transactional mail — a receipt should
- * go out every time it is earned). Never throws: losing a log row must not turn
- * a delivered email into an error.
- */
-export async function logNotification(input: {
+/** MySQL "Unknown column" — V043 (provider columns) not applied yet. */
+const ER_BAD_FIELD_ERROR = 'ER_BAD_FIELD_ERROR'
+
+export interface LogNotificationInput {
   memberId:  string | null
   emailType: string
   stage?:    string | null
@@ -98,22 +96,45 @@ export async function logNotification(input: {
   subject?:  string | null
   status?:   'sent' | 'failed' | 'skipped'
   error?:    string | null
-}): Promise<void> {
+  /** 'gas' | 'acs' — who delivered it (MIGRATION_V043). */
+  provider?:          string | null
+  providerMessageId?: string | null
+}
+
+/**
+ * Log a send that has no dedupe semantics (transactional mail — a receipt should
+ * go out every time it is earned). Never throws: losing a log row must not turn
+ * a delivered email into an error.
+ */
+export async function logNotification(input: LogNotificationInput): Promise<void> {
+  const base = [
+    input.memberId,
+    input.emailType,
+    input.stage ?? null,
+    input.recipient,
+    input.subject ?? null,
+    input.status ?? 'sent',
+    input.error ?? null,
+  ]
   try {
-    await pool.execute(
-      `INSERT INTO notification_log
-         (MemberID, email_type, stage, dedupe_key, recipient, subject, status, error)
-       VALUES (?, ?, ?, NULL, ?, ?, ?, ?)`,
-      [
-        input.memberId,
-        input.emailType,
-        input.stage ?? null,
-        input.recipient,
-        input.subject ?? null,
-        input.status ?? 'sent',
-        input.error ?? null,
-      ],
-    )
+    try {
+      await pool.execute(
+        `INSERT INTO notification_log
+           (MemberID, email_type, stage, dedupe_key, recipient, subject, status, error,
+            provider, provider_message_id)
+         VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)`,
+        [...base, input.provider ?? null, input.providerMessageId ?? null],
+      )
+    } catch (err) {
+      if ((err as { code?: string })?.code !== ER_BAD_FIELD_ERROR) throw err
+      // V043 not applied yet — keep the row, drop the provider detail.
+      await pool.execute(
+        `INSERT INTO notification_log
+           (MemberID, email_type, stage, dedupe_key, recipient, subject, status, error)
+         VALUES (?, ?, ?, NULL, ?, ?, ?, ?)`,
+        base,
+      )
+    }
   } catch (err) {
     // A MemberID that isn't a member (e.g. a gala guest's mistyped ID) fails the
     // FK. Keep the row — the recipient address is still the useful part.
@@ -124,7 +145,29 @@ export async function logNotification(input: {
   }
 }
 
-/** How many emails we have sent today — the guard against the GAS/Gmail quota. */
+/**
+ * Stamp the provider onto a claimed row after markSent(). Deliberately a
+ * separate, never-throwing UPDATE: if it fails (V043 not applied), the row
+ * must still read 'sent' — an exception here would reach sendTracked's catch,
+ * release the claim, and the next run would mail the member a second time.
+ */
+export async function recordDelivery(
+  id: number,
+  delivery: { provider: string; messageId: string | null },
+): Promise<void> {
+  try {
+    await pool.execute(
+      `UPDATE notification_log SET provider = ?, provider_message_id = ? WHERE id = ?`,
+      [delivery.provider, delivery.messageId, id],
+    )
+  } catch (err) {
+    if ((err as { code?: string })?.code !== ER_BAD_FIELD_ERROR) {
+      console.error('[notification_log] provider update failed:', err)
+    }
+  }
+}
+
+/** How many emails we have sent today — the guard against the provider's sending quota. */
 export async function countSentToday(): Promise<number> {
   const [rows] = await pool.execute<CountRow[]>(
     `SELECT COUNT(*) AS n FROM notification_log

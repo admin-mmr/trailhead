@@ -3,7 +3,7 @@
  *
  * Answers "what did this member receive, and did it go out?". Every webapp
  * send is logged (lib/email/client.ts + sendTracked); emails the Flask admin
- * sends through the same Apps Script are NOT in here yet.
+ * sends through Apps Script directly are NOT in here.
  */
 
 import type { RowDataPacket } from 'mysql2'
@@ -19,6 +19,9 @@ export interface EmailLogRow {
   error:      string | null
   memberId:   string | null
   memberName: string | null
+  /** 'gas' | 'acs' — NULL for rows before MIGRATION_V043. */
+  provider:          string | null
+  providerMessageId: string | null
 }
 
 export interface EmailLogResult {
@@ -64,17 +67,27 @@ export async function searchEmailLog(q: string): Promise<EmailLogResult> {
     }
   }
 
-  const [rows] = await pool.execute<RowDataPacket[]>(
-    `SELECT DATE_FORMAT(n.created_at, '%Y-%m-%d %H:%i:%s') AS sentAtUtc,
+  const select = (providerCols: string) => `
+     SELECT DATE_FORMAT(n.created_at, '%Y-%m-%d %H:%i:%s') AS sentAtUtc,
             n.email_type AS emailType, n.stage, n.recipient, n.subject, n.status, n.error,
+            ${providerCols},
             n.MemberID AS memberId,
             NULLIF(TRIM(CONCAT(COALESCE(m.FirstName, ''), ' ', COALESCE(m.LastName, ''))), '') AS memberName
        FROM notification_log n
        LEFT JOIN members m ON m.MemberID = n.MemberID
       WHERE ${where}
       ORDER BY n.created_at DESC, n.id DESC
-      LIMIT ${EMAIL_LOG_LIMIT}`,
-    params,
-  )
+      LIMIT ${EMAIL_LOG_LIMIT}`
+
+  let rows: RowDataPacket[]
+  try {
+    ;[rows] = await pool.execute<RowDataPacket[]>(
+      select('n.provider, n.provider_message_id AS providerMessageId'), params)
+  } catch (err) {
+    // MIGRATION_V043 not applied yet — the page still works, without "via …".
+    if ((err as { code?: string })?.code !== 'ER_BAD_FIELD_ERROR') throw err
+    ;[rows] = await pool.execute<RowDataPacket[]>(
+      select('NULL AS provider, NULL AS providerMessageId'), params)
+  }
   return { rows: rows as EmailLogRow[], member }
 }
