@@ -57,3 +57,31 @@ export function formatNY(iso: string | null | undefined, lang: string = 'en'): s
 export function isoToMysqlUtc(iso: string): string {
   return new Date(iso).toISOString().slice(0, 19).replace('T', ' ')
 }
+
+/** 'YYYY-MM-DD' → "Saturday, February 13, 2027" / "2027年2月13日星期六" (a calendar date: no zone shift). */
+export function formatEventDate(ymd: string, lang: string = 'en'): string {
+  const m = ymd.match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (!m) return ymd
+  return new Intl.DateTimeFormat(lang === 'zh' ? 'zh-CN' : 'en-US', {
+    timeZone: 'UTC', weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+  }).format(new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])))
+}
+
+/** 'HH:MM' wall times → "4:30 PM – 10:30 PM" / "下午4:30 – 下午10:30"; '' when start is missing. */
+export function formatTimeRange(start: string | null, end: string | null, lang: string = 'en'): string {
+  const fmt = (hm: string | null) => {
+    const m = hm?.match(/^(\d{1,2}):(\d{2})/)
+    if (!m) return ''
+    return new Intl.DateTimeFormat(lang === 'zh' ? 'zh-CN' : 'en-US', {
+      timeZone: 'UTC', hour: 'numeric', minute: '2-digit', hour12: true,
+    }).format(new Date(Date.UTC(2000, 0, 1, +m[1], +m[2])))
+  }
+  const a = fmt(start), b = fmt(end)
+  return a ? (b ? `${a} – ${b}` : a) : ''
+}
+
+/** Google Maps search link for a venue (name + address); null without an address. */
+export function mapsUrl(name: string | null, address: string | null): string | null {
+  if (!address) return null
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent([name, address].filter(Boolean).join(', '))}`
+}

@@ -71,7 +71,7 @@ describe('fulfillGalaOrder', () => {
 
 describe('beginCheckout capacity', () => {
   const EV: GalaEventRow = {
-    id: 1, slug: 'gala-2027', titleEn: 'Gala', titleZh: null, eventDate: '2999-02-13',
+    id: 1, slug: 'gala-2027', titleEn: 'Gala', titleZh: null, eventDate: '2999-02-13', startTime: null, endTime: null, venueName: null, venueAddress: null, highlightsUrl: null,
     closesAt: '2999-01-16T04:59:59Z', capacity: 250, memberPrice: 60, nonmemberPrice: 70, maxGuests: 6, status: 'open', isTest: false,
   }
 
@@ -106,7 +106,7 @@ describe('beginCheckout capacity', () => {
 
 describe('test runs', () => {
   const REAL: GalaEventRow = {
-    id: 1, slug: 'gala-2027', titleEn: 'Gala', titleZh: null, eventDate: '2999-02-13',
+    id: 1, slug: 'gala-2027', titleEn: 'Gala', titleZh: null, eventDate: '2999-02-13', startTime: null, endTime: null, venueName: null, venueAddress: null, highlightsUrl: null,
     closesAt: '2999-01-16T04:59:59Z', capacity: 250, memberPrice: 60, nonmemberPrice: 70, maxGuests: 6,
     status: 'open', isTest: false,
   }

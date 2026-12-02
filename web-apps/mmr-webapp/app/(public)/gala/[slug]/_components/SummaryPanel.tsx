@@ -1,21 +1,28 @@
 'use client'
 
 import { Loader2 } from 'lucide-react'
-import { cartTotals, priceFor, type GalaCartView, type GalaEventPublic } from '@/lib/gala-shared'
+import { cartTotals, priceFor, type GalaCartView, type GalaEventPublic, type MemberCheck } from '@/lib/gala-shared'
 import type { CartForm } from './useGalaCart'
 import { Card, Field, inputCls, money } from './fields'
 
+export interface LiveChecks { registrant?: MemberCheck; guests: (MemberCheck | undefined)[]; pending: boolean }
+
+/** One row's price class: the live check when we have it; while it is pending, a typed ID counts as member. */
+function priceClass(memberId: string, check: MemberCheck | undefined): MemberCheck {
+  return check ?? (memberId.trim() ? 'member' : 'nonmember')
+}
+
 /**
- * Before the cart is saved, member IDs are unverified — the estimate assumes a
- * typed ID will verify. After a save (and no edits since) the server's priced
- * cart is shown instead. Either way the server reprices at checkout.
+ * Unsaved edits are priced from the LIVE member check (so a wrong ID / last
+ * name shows the non-member price straight away). After a save with no edits
+ * since, the server's priced cart is shown instead. Checkout reprices anyway.
  */
-function estimate(form: CartForm, ev: GalaEventPublic, isTopUp: boolean, signedIn: boolean, meActive: boolean) {
+export function estimate(form: CartForm, ev: GalaEventPublic, isTopUp: boolean, signedIn: boolean, meActive: boolean, live: LiveChecks) {
   const prices = { member: ev.memberPrice, nonmember: ev.nonmemberPrice }
-  const people = [
-    ...(isTopUp ? [] : [signedIn ? (meActive ? 'member' : 'nonmember') : (form.memberId.trim() ? 'member' : 'nonmember')]),
-    ...form.guests.map(g => (g.memberId.trim() ? 'member' : 'nonmember')),
-  ] as ('member' | 'nonmember')[]
+  const people: MemberCheck[] = [
+    ...(isTopUp ? [] : [signedIn ? (meActive ? 'member' : 'nonmember') : priceClass(form.memberId, live.registrant)] as MemberCheck[]),
+    ...form.guests.map((g, i) => priceClass(g.memberId, live.guests[i])),
+  ]
   return cartTotals(people.map(c => priceFor(c, prices)), parseFloat(form.donation) || 0)
 }
 
@@ -33,12 +40,13 @@ export function SummaryPanel(props: {
   onSave: () => void
   onPay: () => void
   onDiscard: () => void
+  live: LiveChecks
 }) {
   const { t, ev, form, update, cart, dirty, isTopUp, signedIn, meActive, busy } = props
   const fresh = cart && !dirty
   const totals = fresh
     ? { memberCount: cart.memberCount, nonmemberCount: cart.nonmemberCount, ticketTotal: cart.ticketTotal, total: cart.total }
-    : estimate(form, ev, isTopUp, signedIn, meActive)
+    : estimate(form, ev, isTopUp, signedIn, meActive, props.live)
   const donation = parseFloat(form.donation) || 0
 
   return (
@@ -69,7 +77,7 @@ export function SummaryPanel(props: {
           <div className="flex justify-between"><dt>{t('Extra contribution', '额外捐款')}</dt><dd>{money(donation)}</dd></div>
         )}
         <div className="flex justify-between border-t border-lantern-line pt-2 text-base font-bold text-lantern-ink">
-          <dt>{t('Total', '合计')}{!fresh && <span className="font-normal text-xs text-lantern-ink-soft"> {t('(estimate — member IDs are checked when saved)', '（预估，保存后核验会员号）')}</span>}</dt>
+          <dt>{t('Total', '合计')}{!fresh && props.live.pending && <span className="font-normal text-xs text-lantern-ink-soft"> {t('(checking member IDs…)', '（正在核验会员号…）')}</span>}</dt>
           <dd>{money(totals.total)}</dd>
         </div>
       </dl>

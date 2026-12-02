@@ -11,6 +11,7 @@ import {
   galaConfirmationEmailHtml, galaResumeLinkEmailHtml,
 } from '@/lib/email/templates'
 import { EMAIL_TYPES } from '@/lib/email/registry'
+import { formatTimeRange } from '@/lib/gala-time'
 import { getAttendees, getOrder, type GalaAttendeeRow, type GalaEventRow, type GalaOrderRow } from '@/lib/db/gala'
 
 /** One resume-link email per address per this many minutes (anti-spam: the form is public). */
@@ -104,7 +105,9 @@ export async function sendGalaPaidEmails(orderId: string, livemode: boolean): Pr
     const order = await getOrder(orderId)
     if (!order) return
     const [evRows] = await pool.execute<RowDataPacket[]>(
-      `SELECT slug, title_en, title_zh, is_test, DATE_FORMAT(event_date, '%Y-%m-%d') AS event_date
+      `SELECT slug, title_en, title_zh, is_test, DATE_FORMAT(event_date, '%Y-%m-%d') AS event_date,
+              TIME_FORMAT(start_time, '%H:%i') AS start_time, TIME_FORMAT(end_time, '%H:%i') AS end_time,
+              venue_name, venue_address
          FROM gala_events WHERE id = ?`, [order.eventId])
     const ev = evRows[0]
     if (!ev) return
@@ -134,6 +137,9 @@ export async function sendGalaPaidEmails(orderId: string, livemode: boolean): Pr
             firstName:    r.firstName,
             eventTitle:   title,
             eventDate:    String(ev.event_date),
+            eventTime:    formatTimeRange(ev.start_time ?? null, ev.end_time ?? null, 'en'),
+            venueName:    ev.venue_name ?? null,
+            venueAddress: ev.venue_address ?? null,
             orderId,
             attendees:    attendees.map(a => ({ name: `${a.firstName} ${a.lastName}`, priceType: a.priceType, price: a.price })),
             ticketTotal:  order.ticketTotal ?? 0,

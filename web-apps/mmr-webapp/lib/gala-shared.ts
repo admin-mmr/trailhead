@@ -51,6 +51,13 @@ export interface GalaEventPublic {
   titleEn:              string
   titleZh:              string | null
   eventDate:            string   // YYYY-MM-DD
+  /** wall-clock times in New York, 'HH:MM' (24h); null when not set */
+  startTime:            string | null
+  endTime:              string | null
+  venueName:            string | null
+  venueAddress:         string | null
+  /** link to last year's photos — already checked to be http(s) */
+  highlightsUrl:        string | null
   /** SOFT close (UTC ISO). After it, only drafts created before it can still pay. */
   closesAt:             string
   capacity:             number
@@ -65,6 +72,9 @@ export interface GalaEventPublic {
   /** TEST RUN: payment is simulated, nothing is charged, registrations are not real */
   isTest:               boolean
 }
+
+/** Seats left is only shown at or below this — a big number makes people wait (tester feedback). */
+export const GALA_LOW_SEATS = 20
 
 export interface CartAttendeeInput {
   firstName: string
