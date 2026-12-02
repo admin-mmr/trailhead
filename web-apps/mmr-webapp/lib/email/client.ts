@@ -13,7 +13,11 @@ import {
   expirationRepairedEmailHtml,
   autoMatchConfirmationEmailHtml,
   passwordResetEmailHtml,
+  renewalConfirmationEmailHtml,
+  type RenewalConfirmationParams,
 } from './templates'
+import { getConfigValue } from '@/lib/db/config'
+import { formatLongDate } from '@/lib/date'
 
 /**
  * The address that gets a copy of member-facing membership and payment mail, so
@@ -31,12 +35,22 @@ interface SendEmailParams {
   memberId?: string
 }
 
+// The SWA app settings never had GAS_WEBHOOK_URL, so every webapp email threw
+// here and callers that swallow errors (the Stripe webhook) sent nothing —
+// found 12-01 when the first live renewal got no confirmation. Fall back to
+// the same config row the Flask admin uses (webhook_client.py), so both apps
+// send through one Apps Script deployment and there is one place to change it.
 async function getGasWebhookUrl(): Promise<string> {
-  const url = process.env.GAS_WEBHOOK_URL
-  if (!url) {
-    throw new Error('GAS_WEBHOOK_URL not set in environment')
+  const fromEnv = process.env.GAS_WEBHOOK_URL?.trim()
+  if (fromEnv) return fromEnv
+  let fromConfig = ''
+  try {
+    fromConfig = (await getConfigValue('SheetsWebhookUrl', '')).trim()
+  } catch {
+    // DB unreachable — fall through to the explicit error below
   }
-  return url
+  if (fromConfig) return fromConfig
+  throw new Error('GAS_WEBHOOK_URL not set in environment (and no config.SheetsWebhookUrl)')
 }
 
 export async function sendEmail({
@@ -132,6 +146,23 @@ export async function sendPaymentConfirmationEmail(params: {
       : `MMR payment received — $${params.amount.toFixed(2)}`}`,
     html:      paymentConfirmationEmailHtml(params),
     emailType: isDonation ? 'donation_receipt' : 'payment_confirmation',
+    memberId:  params.memberId,
+  })
+}
+
+// ── Renewal confirmed (existing member) ──────────────────────────────────────
+
+export async function sendRenewalConfirmationEmail(
+  params: RenewalConfirmationParams & { to: string },
+): Promise<void> {
+  const { to, ...rest } = params
+  await sendEmail({
+    to,
+    cc:        ADMIN_CC,
+    subject:   `${params.testMode ? '[TEST] ' : ''}You're renewed! 续费成功 — `
+             + `valid until ${formatLongDate(params.newExpiresAt) || params.newExpiresAt}`,
+    html:      renewalConfirmationEmailHtml(rest),
+    emailType: 'renewal_confirmation',
     memberId:  params.memberId,
   })
 }
