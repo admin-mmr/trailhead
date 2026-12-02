@@ -5,7 +5,7 @@ import { GALA_LIMITS, type MemberCheck } from '@/lib/gala-shared'
 import type { CartForm, GuestForm } from './useGalaCart'
 import { Card, Field, inputCls } from './fields'
 
-const BLANK: GuestForm = { firstName: '', lastName: '', memberId: '' }
+const BLANK: GuestForm = { firstName: '', lastName: '', memberId: '', email: '' }
 
 export function CheckBadge(props: { check: MemberCheck | undefined; t: (en: string, zh: string) => string }) {
   const { check, t } = props
@@ -38,8 +38,8 @@ export function GuestsSection(props: {
   return (
     <Card title={isTopUp ? t('Add guests', '追加亲属朋友') : t('Family & friends', '亲属朋友')}>
       <p className="text-sm text-lantern-ink-soft mb-4">
-        {t(`Club members pay the member price when their member ID matches their last name. Up to ${maxGuests} more.`,
-           `会员需填写会员号（与姓氏核对）方可享会员价。最多还可添加 ${maxGuests} 位。`)}
+        {t(`Club members pay the member price when their member ID matches their last name. Add an email and we’ll send that guest their own confirmation (members without one get it at the address on file). Up to ${maxGuests} more.`,
+           `会员需填写会员号（与姓氏核对）方可享会员价。填写邮箱的来宾会收到自己的报名确认（会员未填则发到会员档案邮箱）。最多还可添加 ${maxGuests} 位。`)}
       </p>
 
       <div className="space-y-4">
@@ -55,7 +55,7 @@ export function GuestsSection(props: {
                 </button>
               </div>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label={t('First name', '名')} required>
                 <input className={inputCls} value={g.firstName} maxLength={GALA_LIMITS.nameMax}
                   onChange={e => setGuest(i, { firstName: e.target.value })} />
@@ -67,6 +67,11 @@ export function GuestsSection(props: {
               <Field label={t('Member ID (if member)', '会员号（会员填写）')}>
                 <input className={inputCls} value={g.memberId} maxLength={GALA_LIMITS.memberIdMax} placeholder="A0123"
                   onChange={e => setGuest(i, { memberId: e.target.value })} />
+              </Field>
+              <Field label={t('Email (optional)', '邮箱（选填）')}>
+                <input className={inputCls} type="email" inputMode="email" autoComplete="off" value={g.email}
+                  maxLength={GALA_LIMITS.emailMax} placeholder="name@example.com"
+                  onChange={e => setGuest(i, { email: e.target.value })} />
               </Field>
             </div>
           </div>

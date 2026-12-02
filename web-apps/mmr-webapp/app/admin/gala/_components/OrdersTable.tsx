@@ -38,7 +38,7 @@ export function OrdersTable(props: { t: T; lang: string; slug: string; orders: A
     const needle = q.trim().toLowerCase()
     return orders.filter(o => matches(o, filter)).filter(o => !needle || [
       o.orderId, o.firstName, o.lastName, o.email, o.wechatId ?? '',
-      ...o.attendees.flatMap(a => [a.firstName, a.lastName, a.memberId ?? '']),
+      ...o.attendees.flatMap(a => [a.firstName, a.lastName, a.memberId ?? '', a.email ?? '']),
     ].some(v => v.toLowerCase().includes(needle)))
   }, [orders, filter, q])
 
@@ -109,6 +109,7 @@ export function OrdersTable(props: { t: T; lang: string; slug: string; orders: A
                             <li key={i} className="flex flex-wrap gap-x-4">
                               <span className="w-48">{a.firstName} {a.lastName}</span>
                               <span className="text-lantern-ink-soft">{a.memberId ?? t('non-member', '非会员')}</span>
+                              {a.email && <span className="text-lantern-ink-soft">{a.email}</span>}
                               <span className="text-lantern-ink-soft">{a.priceType === 'member' ? t('member price', '会员价') : t('non-member price', '非会员价')} ${a.price}</span>
                             </li>
                           ))}

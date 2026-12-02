@@ -125,10 +125,10 @@ export function csvCell(v: unknown): string {
 export async function paidAttendeesCsv(ev: GalaEventRow): Promise<string> {
   const rows = await paidAttendeeRows(ev)
   const header = ['Last name', 'First name', 'Member ID', 'Price type', 'Price', 'Order', 'Registered by',
-                  'Email', 'WeChat', 'Team', 'Paid at (UTC)']
+                  'Registrant email', 'Guest email', 'WeChat', 'Team', 'Paid at (UTC)']
   const lines = rows.map(r => [
     r.last_name, r.first_name, r.member_id ?? '', r.price_type, Number(r.price).toFixed(2), r.order_id,
-    `${r.reg_first} ${r.reg_last}`, r.email, r.wechat_id ?? '', r.team ?? '', r.paid_at ?? '',
+    `${r.reg_first} ${r.reg_last}`, r.email, r.guest_email ?? '', r.wechat_id ?? '', r.team ?? '', r.paid_at ?? '',
   ].map(csvCell).join(','))
   // BOM so Excel opens the Chinese names as UTF-8
   return '﻿' + [header.map(csvCell).join(','), ...lines].join('\r\n') + '\r\n'

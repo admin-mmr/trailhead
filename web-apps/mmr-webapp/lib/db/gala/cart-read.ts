@@ -79,13 +79,14 @@ export async function getOrder(orderId: string, db: Queryable = pool): Promise<G
 
 export async function getAttendees(orderId: string, db: Queryable = pool): Promise<GalaAttendeeRow[]> {
   const [rows] = await db.execute<RowDataPacket[]>(
-    `SELECT position, is_registrant, first_name, last_name, member_id, price_type, price
+    `SELECT position, is_registrant, first_name, last_name, email, member_id, price_type, price
        FROM gala_attendees WHERE order_id = ? ORDER BY position`, [orderId])
   return rows.map(r => ({
     position:     Number(r.position),
     isRegistrant: Number(r.is_registrant) === 1,
     firstName:    String(r.first_name),
     lastName:     String(r.last_name),
+    email:        r.email ? String(r.email) : null,
     memberId:     r.member_id ?? null,
     priceType:    r.price_type,
     price:        Number(r.price),

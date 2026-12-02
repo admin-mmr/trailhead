@@ -9,6 +9,11 @@ coaches	InnoDB	utf8mb4_unicode_ci
 config	InnoDB	utf8mb4_unicode_ci	
 contact_submissions	InnoDB	utf8mb4_unicode_ci	
 error_context	InnoDB	utf8mb4_unicode_ci	
+gala_attendees	InnoDB	utf8mb4_unicode_ci	
+gala_events	InnoDB	utf8mb4_unicode_ci	
+gala_feedback	InnoDB	utf8mb4_unicode_ci	
+gala_order_tokens	InnoDB	utf8mb4_unicode_ci	
+gala_orders	InnoDB	utf8mb4_unicode_ci	
 gmail_transactions	InnoDB	utf8mb4_unicode_ci	
 member_duplicate_dismissals	InnoDB	utf8mb4_unicode_ci	
 member_log	InnoDB	utf8mb4_unicode_ci	
@@ -123,6 +128,62 @@ error_context	19	Status	enum('NEW','ACKNOWLEDGED','IN_PROGRESS','RESOLVED','DUPL
 error_context	20	AssignedTo	varchar(255)	YES	NULL			Admin email responsible for fix
 error_context	21	ResolutionNotes	text	YES	NULL			How it was fixed
 error_context	22	ResolvedAt	datetime	YES	NULL			
+gala_attendees	1	id	int	NO	NULL	auto_increment	PRI	
+gala_attendees	2	order_id	varchar(20)	NO	NULL		MUL	
+gala_attendees	3	position	tinyint	NO	NULL			
+gala_attendees	4	is_registrant	tinyint(1)	NO	0			
+gala_attendees	5	first_name	varchar(100)	NO	NULL			
+gala_attendees	6	last_name	varchar(100)	NO	NULL			
+gala_attendees	7	member_id	varchar(10)	YES	NULL		MUL	
+gala_attendees	8	price_type	enum('member','nonmember')	NO	NULL			
+gala_attendees	9	price	decimal(10,2)	NO	NULL			
+gala_events	1	id	int	NO	NULL	auto_increment	PRI	
+gala_events	2	slug	varchar(64)	NO	NULL		UNI	
+gala_events	3	title_en	varchar(200)	NO	NULL			
+gala_events	4	title_zh	varchar(200)	YES	NULL			
+gala_events	5	event_date	date	NO	NULL			
+gala_events	6	registration_closes_at	datetime	NO	NULL			
+gala_events	7	capacity	int	NO	NULL			
+gala_events	8	member_price	decimal(10,2)	NO	NULL			
+gala_events	9	nonmember_price	decimal(10,2)	NO	NULL			
+gala_events	10	max_guests	int	NO	6			
+gala_events	11	status	enum('draft','open','closed')	NO	draft			
+gala_events	12	is_test	tinyint(1)	NO	0			
+gala_events	13	created_at	timestamp	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED		
+gala_events	14	updated_at	timestamp	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP		
+gala_feedback	1	id	int	NO	NULL	auto_increment	PRI	
+gala_feedback	2	event_id	int	NO	NULL		MUL	
+gala_feedback	3	order_id	varchar(20)	YES	NULL			
+gala_feedback	4	name	varchar(100)	YES	NULL			
+gala_feedback	5	message	varchar(2000)	NO	NULL			
+gala_feedback	6	created_at	timestamp	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED		
+gala_order_tokens	1	token_hash	char(64)	NO	NULL		PRI	
+gala_order_tokens	2	order_id	varchar(20)	NO	NULL		MUL	
+gala_order_tokens	3	purpose	enum('resume','reminder')	NO	resume			
+gala_order_tokens	4	created_at	timestamp	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED		
+gala_orders	1	order_id	varchar(20)	NO	NULL		PRI	
+gala_orders	2	event_id	int	NO	NULL		MUL	
+gala_orders	3	parent_order_id	varchar(20)	YES	NULL		MUL	
+gala_orders	4	owner_member_id	varchar(10)	YES	NULL		MUL	
+gala_orders	5	status	enum('draft','checkout','paid','waitlist','expired','cancelled')	NO	draft			
+gala_orders	6	first_name	varchar(100)	NO				
+gala_orders	7	last_name	varchar(100)	NO				
+gala_orders	8	email	varchar(255)	NO				
+gala_orders	9	wechat_id	varchar(100)	YES	NULL			
+gala_orders	10	team	varchar(40)	YES	NULL			
+gala_orders	11	donation_amount	decimal(10,2)	NO	0.00			
+gala_orders	12	ticket_total	decimal(10,2)	YES	NULL			
+gala_orders	13	total	decimal(10,2)	YES	NULL			
+gala_orders	14	stripe_session_id	varchar(255)	YES	NULL		UNI	
+gala_orders	15	checkout_expires_at	datetime	YES	NULL			
+gala_orders	16	payment_intent_id	varchar(100)	YES	NULL			
+gala_orders	17	paid_at	datetime	YES	NULL			
+gala_orders	18	waitlisted_at	datetime	YES	NULL			
+gala_orders	19	resume_email_sent_at	datetime	YES	NULL			
+gala_orders	20	pay_reminder_sent_at	datetime	YES	NULL			
+gala_orders	21	expired_at	datetime	YES	NULL			
+gala_orders	22	created_at	datetime	NO	utc_timestamp()	DEFAULT_GENERATED		
+gala_orders	23	updated_at	timestamp	NO	CURRENT_TIMESTAMP	DEFAULT_GENERATED on update CURRENT_TIMESTAMP		
 gmail_transactions	1	TransactionNumber	varchar(100)	NO	NULL		PRI	
 gmail_transactions	2	Timestamp	datetime	YES	NULL			From Sheets/GAS
 gmail_transactions	3	Sender	varchar(255)	YES	NULL			
@@ -533,6 +594,22 @@ error_context	idx_status	1	1	Status	BTREE	YES
 error_context	idx_table_column	1	1	TableName	BTREE	
 error_context	idx_table_column	1	2	ColumnName	BTREE	YES
 error_context	PRIMARY	0	1	ErrorContextID	BTREE	
+gala_attendees	idx_gala_attendee_member	1	1	member_id	BTREE	YES
+gala_attendees	PRIMARY	0	1	id	BTREE	
+gala_attendees	uq_gala_attendee_pos	0	1	order_id	BTREE	
+gala_attendees	uq_gala_attendee_pos	0	2	position	BTREE	
+gala_events	PRIMARY	0	1	id	BTREE	
+gala_events	uq_gala_events_slug	0	1	slug	BTREE	
+gala_feedback	idx_gala_feedback_event	1	1	event_id	BTREE	
+gala_feedback	PRIMARY	0	1	id	BTREE	
+gala_order_tokens	idx_gala_tokens_order	1	1	order_id	BTREE	
+gala_order_tokens	PRIMARY	0	1	token_hash	BTREE	
+gala_orders	fk_gala_orders_parent	1	1	parent_order_id	BTREE	YES
+gala_orders	idx_gala_orders_event_status	1	1	event_id	BTREE	
+gala_orders	idx_gala_orders_event_status	1	2	status	BTREE	
+gala_orders	idx_gala_orders_owner	1	1	owner_member_id	BTREE	YES
+gala_orders	PRIMARY	0	1	order_id	BTREE	
+gala_orders	uq_gala_orders_session	0	1	stripe_session_id	BTREE	YES
 gmail_transactions	PRIMARY	0	1	TransactionNumber	BTREE	
 member_duplicate_dismissals	PRIMARY	0	1	id	BTREE	
 member_duplicate_dismissals	uq_dismissal	0	1	dup_type	BTREE	
@@ -649,6 +726,13 @@ section
 === 4. FOREIGN KEYS ===
 table	column_name	constraint_name	ref_table	ref_column	UPDATE_RULE	DELETE_RULE
 admin_member_overrides	TargetMemberID	fk_override_member	members	MemberID	NO ACTION	CASCADE
+gala_attendees	member_id	fk_gala_attendees_member	members	MemberID	NO ACTION	SET NULL
+gala_attendees	order_id	fk_gala_attendees_order	gala_orders	order_id	NO ACTION	CASCADE
+gala_feedback	event_id	fk_gala_feedback_event	gala_events	id	NO ACTION	CASCADE
+gala_order_tokens	order_id	fk_gala_tokens_order	gala_orders	order_id	NO ACTION	CASCADE
+gala_orders	event_id	fk_gala_orders_event	gala_events	id	NO ACTION	NO ACTION
+gala_orders	owner_member_id	fk_gala_orders_owner	members	MemberID	NO ACTION	SET NULL
+gala_orders	parent_order_id	fk_gala_orders_parent	gala_orders	order_id	NO ACTION	NO ACTION
 notification_log	MemberID	fk_notification_member	members	MemberID	NO ACTION	SET NULL
 nyrr_event_rsvps	MemberID	fk_rsvp_member	members	MemberID	NO ACTION	CASCADE
 nyrr_event_rsvps	nyrr_event_id	fk_rsvp_event	nyrr_events	id	NO ACTION	CASCADE

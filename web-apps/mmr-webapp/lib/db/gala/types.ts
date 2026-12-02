@@ -67,6 +67,8 @@ export interface GalaAttendeeRow {
   isRegistrant: boolean
   firstName:    string
   lastName:     string
+  /** guest's own email (optional); NULL for the registrant, whose address is on the order */
+  email:        string | null
   memberId:     string | null
   priceType:    PriceType
   price:        number

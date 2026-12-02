@@ -33,7 +33,10 @@ export const CartSchema = z.object({
   wechatId:  z.string().trim().max(GALA_LIMITS.wechatMax).nullish(),
   team:      z.enum(GALA_TEAM_VALUES as [string, ...string[]]).nullish(),
   memberId:  optionalMemberId,
-  guests:    z.array(z.object({ firstName: name, lastName: name, memberId: optionalMemberId })).max(20),
+  guests:    z.array(z.object({
+    firstName: name, lastName: name, memberId: optionalMemberId,
+    email: z.string().trim().max(GALA_LIMITS.emailMax).email().or(z.literal('')).nullish(),
+  })).max(20),
   // whole cents only, never negative
   donation:  z.number().min(0).max(GALA_LIMITS.donationMax)
                .refine(n => Math.round(n * 100) === n * 100, 'Use dollars and cents'),

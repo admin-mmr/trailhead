@@ -62,9 +62,10 @@ export async function saveCart(ev: GalaEventRow, caller: GalaCaller, input: Cart
 
   // ── Attendees (registrant first, unless this is a top-up) + member checks ──
   const people = [
-    ...(isTopUp ? [] : [{ firstName: contact.firstName, lastName: contact.lastName, claim: registrantClaim, isRegistrant: true }]),
+    ...(isTopUp ? [] : [{ firstName: contact.firstName, lastName: contact.lastName, email: null as string | null,
+                          claim: registrantClaim, isRegistrant: true }]),
     ...input.guests.map(g => ({
-      firstName: g.firstName.trim(), lastName: g.lastName.trim(),
+      firstName: g.firstName.trim(), lastName: g.lastName.trim(), email: g.email?.trim() || null,
       claim: { memberId: g.memberId, lastName: g.lastName } as MemberClaim, isRegistrant: false,
     })),
   ]
@@ -79,7 +80,7 @@ export async function saveCart(ev: GalaEventRow, caller: GalaCaller, input: Cart
 
   const prices = { member: ev.memberPrice, nonmember: ev.nonmemberPrice }
   const attendees: GalaAttendeeRow[] = people.map((p, i) => ({
-    position: i + 1, isRegistrant: p.isRegistrant, firstName: p.firstName, lastName: p.lastName,
+    position: i + 1, isRegistrant: p.isRegistrant, firstName: p.firstName, lastName: p.lastName, email: p.email,
     memberId: results[i].memberId, ...priceFor(results[i].check, prices),
   }))
   const checks: MemberCheck[] = results.map(r => r.check)
@@ -113,9 +114,9 @@ export async function saveCart(ev: GalaEventRow, caller: GalaCaller, input: Cart
     for (const a of attendees) {
       await conn.execute(
         `INSERT INTO gala_attendees
-           (order_id, position, is_registrant, first_name, last_name, member_id, price_type, price)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [orderId, a.position, a.isRegistrant ? 1 : 0, a.firstName, a.lastName, a.memberId, a.priceType, a.price])
+           (order_id, position, is_registrant, first_name, last_name, email, member_id, price_type, price)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [orderId, a.position, a.isRegistrant ? 1 : 0, a.firstName, a.lastName, a.email, a.memberId, a.priceType, a.price])
     }
     await conn.commit()
   } catch (err) {

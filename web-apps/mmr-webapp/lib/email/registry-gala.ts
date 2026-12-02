@@ -10,7 +10,6 @@ import type { TemplatePreview } from './registry'
 import {
   galaConfirmationEmailHtml,
   galaResumeLinkEmailHtml,
-  galaGuestNoticeEmailHtml,
   galaPayReminderEmailHtml,
 } from './templates'
 
@@ -53,17 +52,27 @@ export const GALA_TEMPLATE_PREVIEWS: TemplatePreview[] = [
       }),
   },
   {
-    id:          'gala_guest_notice',
-    emailType:   'gala_guest_notice',
-    label:       'Gala — you were registered as a guest',
-    description: 'Sent to each club member listed as someone else’s guest, once that order is paid.',
-    subject:     'You’re on the list for the MMR 2027 Annual Gala',
+    id:          'gala_guest_confirmation',
+    emailType:   'gala_guest_confirmation',
+    label:       'Gala — confirmation to a guest',
+    description: 'The full confirmation, sent once the order is paid to every guest with an email: the one typed on the form, or a member’s address on file. No manage button — only the registrant can change the order.',
+    subject:     'You’re registered — MMR 2027 Annual Gala',
     render: () =>
-      galaGuestNoticeEmailHtml({
-        firstName:      'Mei',
-        registrantName: 'Wei Chen',
-        eventTitle:     'Misty Mountain Runners 2027 Annual Gala',
-        eventDate:      '2027-02-13',
+      galaConfirmationEmailHtml({
+        firstName:    'Mei',
+        eventTitle:   'Misty Mountain Runners 2027 Annual Gala',
+        eventDate:    '2027-02-13',
+        orderId:      'GALA-SAMPLE00',
+        attendees: [
+          { name: 'Wei Chen',  priceType: 'member',    price: 60 },
+          { name: 'Mei Chen',  priceType: 'member',    price: 60 },
+          { name: 'Sam Guest', priceType: 'nonmember', price: 70 },
+        ],
+        ticketTotal:  190,
+        donation:     50,
+        total:        240,
+        manageUrl:    '/gala/gala-2027',
+        registeredBy: 'Wei Chen',
       }),
   },
   {

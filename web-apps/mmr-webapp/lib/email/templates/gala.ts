@@ -1,9 +1,9 @@
 /**
  * gala.ts — gala registration emails (bilingual)
  *
- *  - galaConfirmationEmailHtml  paid: who is registered, ticket vs contribution split
+ *  - galaConfirmationEmailHtml  paid: who is registered, ticket vs contribution split —
+ *                               sent to the registrant AND to every guest with an address
  *  - galaResumeLinkEmailHtml    anonymous draft saved: link to come back and finish
- *  - galaGuestNoticeEmailHtml   a member was registered as someone's guest
  *  - galaPayReminderEmailHtml   unpaid draft: pay to confirm (sent by an admin, e.g. on early close)
  *
  * Unlike the membership templates, every value here can come from an anonymous
@@ -51,8 +51,21 @@ export function galaConfirmationEmailHtml(params: {
   manageUrl:   string
   isTopUp?:    boolean
   testMode?:   boolean
+  /** set when the recipient is a guest: the registrant's name (who paid) */
+  registeredBy?: string
+  /** everyone in the group across all paid orders, when it differs from `attendees` (a top-up) */
+  groupNames?:  string[]
 }): string {
   const p = params
+  const guest = !!p.registeredBy
+  const heading = guest || !p.isTopUp ? 'You’re registered' : 'Guests added'
+  const intro = guest
+    ? `<strong>${esc(p.registeredBy!)}</strong> registered and paid for you — you don’t need to register separately.<br>
+       <strong>${esc(p.registeredBy!)}</strong> 已为您报名并付款，您无需重复报名。`
+    : p.isTopUp ? '已为您追加以下来宾，付款已确认。' : '报名成功，付款已确认。以下是您的报名名单和收据。'
+  const group = p.groupNames && p.groupNames.length > p.attendees.length ? `
+    <p style="font-size:13px;color:#555;margin:16px 0 4px;"><strong>Everyone in your group 同行全部人员</strong></p>
+    <p style="font-size:13px;color:#555;margin:0;">${p.groupNames.map(esc).join(' · ')}</p>` : ''
   const rows = p.attendees.map(a => `
     <tr>
       <td style="padding:6px 0;">${esc(a.name)}</td>
@@ -63,13 +76,13 @@ export function galaConfirmationEmailHtml(params: {
   return wrap(esc(p.firstName), `
     ${p.testMode ? testBanner() : ''}
     <h2 style="color:#5c35a8;margin:0 0 8px;">
-      ${p.isTopUp ? 'Guests added' : 'You’re registered'}, ${esc(p.firstName)}!
+      ${heading}, ${esc(p.firstName)}!
     </h2>
     <p style="color:#555;margin:0 0 4px;">
       ${esc(p.eventTitle)} — <strong>${formatLongDate(p.eventDate)}</strong>
     </p>
     <p style="color:#555;margin:0 0 20px;">
-      ${p.isTopUp ? '已为您追加以下来宾，付款已确认。' : '报名成功，付款已确认。以下是您的报名名单和收据。'}
+      ${intro}
     </p>
 
     <table style="width:100%;border-collapse:collapse;font-size:14px;">
@@ -96,7 +109,8 @@ export function galaConfirmationEmailHtml(params: {
       票款包含晚宴，不属于捐款${p.donation > 0 ? `；额外的 ${money(p.donation)} 已单独登记为捐款` : ''}。
     </p>
 
-    <p style="margin:20px 0;">${button(p.manageUrl, 'View or add guests 查看 / 追加来宾')}</p>
+    ${group}
+    ${guest ? '' : `<p style="margin:20px 0;">${button(p.manageUrl, 'View or add guests 查看 / 追加来宾')}</p>`}
     <p style="font-size:13px;color:#888;margin:0;">
       Order 订单号: <strong style="font-family:monospace;">${esc(p.orderId)}</strong>
     </p>
@@ -126,26 +140,6 @@ export function galaResumeLinkEmailHtml(params: {
     <p style="font-size:12px;color:#888;margin:0;">
       This link opens your own registration — please don’t forward it.
       此链接可直接打开您的报名，请勿转发。
-    </p>
-  `)
-}
-
-export function galaGuestNoticeEmailHtml(params: {
-  firstName:      string
-  registrantName: string
-  eventTitle:     string
-  eventDate:      string   // YYYY-MM-DD
-}): string {
-  const p = params
-  return wrap(esc(p.firstName), `
-    <h2 style="color:#5c35a8;margin:0 0 8px;">See you at the gala, ${esc(p.firstName)}!</h2>
-    <p style="color:#555;margin:0 0 8px;">
-      <strong>${esc(p.registrantName)}</strong> has registered and paid for you to attend
-      ${esc(p.eventTitle)} on <strong>${formatLongDate(p.eventDate)}</strong>.
-      You don’t need to register separately.
-    </p>
-    <p style="color:#555;margin:0;">
-      <strong>${esc(p.registrantName)}</strong> 已为您报名并付款参加年会，您无需重复报名。
     </p>
   `)
 }
