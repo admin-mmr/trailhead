@@ -14,6 +14,7 @@
 
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise'
 import { toCents } from '@/lib/gala-shared'
+import { applyPaidRemovals } from './change'
 
 export const GALA_PAYMENT_TYPE = 'Gala Ticket'
 export const GALA_METADATA_KIND = 'Gala'
@@ -49,8 +50,11 @@ export async function fulfillGalaOrder(conn: PoolConnection, input: FulfillGalaI
   if (toCents(Number(o.total)) !== input.amountCents) return { ok: false, reason: 'amount_mismatch' }
 
   const memberId: string | null = o.owner_member_id ?? o.registrant_member_id ?? null
-  const ticket   = Number(o.ticket_total)
   const donation = Number(o.donation_amount)
+  // Card money for tickets = total − donation. For an edit that also removed
+  // guests this is the DIFFERENCE (ticket_total − credit_amount), never the
+  // added tickets' full price, so ticket money is not counted twice.
+  const ticket   = (toCents(Number(o.total)) - toCents(donation)) / 100
   const note     = `Gala ${o.slug} · order ${o.order_id}`
 
   if (ticket > 0) {
@@ -73,6 +77,8 @@ export async function fulfillGalaOrder(conn: PoolConnection, input: FulfillGalaI
         SET status = 'paid', paid_at = UTC_TIMESTAMP(), payment_intent_id = ?, checkout_expires_at = NULL
       WHERE order_id = ?`,
     [input.paymentIntentId, input.orderId])
+  // An edit's removals take effect only now that the difference is paid.
+  await applyPaidRemovals(conn, input.orderId)
 
   return { ok: true, orderId: o.order_id, alreadyPaid: false }
 }

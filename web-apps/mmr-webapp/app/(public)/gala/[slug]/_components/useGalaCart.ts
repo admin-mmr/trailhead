@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { galaTokenKey, type GalaCartResponse } from '@/lib/gala-shared'
+import { galaTokenKey, type GalaCancelRequest, type GalaCancelResult, type GalaCartResponse } from '@/lib/gala-shared'
 
 export interface GuestForm { firstName: string; lastName: string; memberId: string; email: string }
 export interface CartForm {
@@ -13,10 +13,13 @@ export interface CartForm {
   memberId:  string
   guests:    GuestForm[]
   donation:  string
+  /** editing a paid registration: paid guests to remove, as `${orderId}#${position}` */
+  removeGuests: string[]
 }
 
 const EMPTY: CartForm = {
   firstName: '', lastName: '', email: '', wechatId: '', team: '', memberId: '', guests: [], donation: '',
+  removeGuests: [],
 }
 
 // localStorage can throw (private mode, blocked storage) — the page must still work.
@@ -33,7 +36,7 @@ function clearToken(slug: string) {
 /** A message in both languages; the page shows the one matching the site's language switch. */
 export interface GalaMessage { en: string; zh: string; code?: string }
 
-type ApiBody = { ok?: boolean; error?: string; errorZh?: string; code?: string } & Partial<GalaCartResponse> & { url?: string }
+type ApiBody = { ok?: boolean; error?: string; errorZh?: string; code?: string } & Partial<GalaCartResponse> & { url?: string; cancellation?: GalaCancelResult; settled?: boolean }
 
 /** Parse a response body, tolerating an HTML login redirect. */
 async function readJson(res: Response): Promise<ApiBody> {
@@ -57,6 +60,7 @@ function formFromResponse(d: GalaCartResponse): CartForm {
       guests: c.attendees.filter(a => !a.isRegistrant)
         .map(a => ({ firstName: a.firstName, lastName: a.lastName, memberId: a.memberId ?? '', email: a.email ?? '' })),
       donation: c.donation ? String(c.donation) : '',
+      removeGuests: c.removals.map(r => `${r.orderId}#${r.position}`),
     }
   }
   const paid = d.paidOrders.find(o => !o.isTopUp)
@@ -76,7 +80,8 @@ export function useGalaCart(slug: string) {
   const [data, setData]       = useState<GalaCartResponse | null>(null)
   const [form, setForm]       = useState<CartForm>(EMPTY)
   const [loading, setLoading] = useState(true)
-  const [busy, setBusy]       = useState<null | 'save' | 'pay' | 'waitlist' | 'delete' | 'feedback'>(null)
+  const [busy, setBusy]       = useState<null | 'save' | 'pay' | 'waitlist' | 'delete' | 'feedback' | 'cancel'>(null)
+  const [cancelled, setCancelled] = useState<GalaCancelResult | null>(null)
   const [error, setError]     = useState<GalaMessage | null>(null)
   const [notice, setNotice]   = useState<string | null>(null)
   const [dirty, setDirty]     = useState(false)
@@ -128,6 +133,10 @@ export function useGalaCart(slug: string) {
     wechatId: form.wechatId || null, team: form.team || null, memberId: form.memberId || null,
     guests: form.guests.map(g => ({ ...g, memberId: g.memberId || null, email: g.email.trim() || null })),
     donation: Math.max(0, Math.round((parseFloat(form.donation) || 0) * 100) / 100),
+    removeGuests: form.removeGuests.map(k => {
+      const [orderId, position] = k.split('#')
+      return { orderId, position: Number(position) }
+    }),
   }), [form])
 
   /** Save the draft. Resolves true on success. */
@@ -156,7 +165,8 @@ export function useGalaCart(slug: string) {
     try {
       const res = await fetch(`/api/gala/${slug}/${isTest ? 'test-pay' : 'checkout'}`, { method: 'POST', headers: headers() })
       const d = await readJson(res)
-      if (res.ok && d.ok && isTest && d.event) { apply(d as GalaCartResponse); setNotice('test_paid') }
+      if (res.ok && d.ok && d.settled && d.event) { apply(d as GalaCartResponse); setCancelled(d.cancellation ?? null) }
+      else if (res.ok && d.ok && isTest && d.event) { apply(d as GalaCartResponse); setNotice('test_paid') }
       else if (res.ok && d.ok && d.url) { window.location.href = d.url; return }
       else setError(serverError(d, { en: 'Could not start payment.', zh: '无法开始付款。' }))
     } catch {
@@ -205,6 +215,21 @@ export function useGalaCart(slug: string) {
     finally { setBusy(null) }
   }, [slug, headers, data, apply])
 
+  /** Paid registration: remove guests or cancel everything (refund − $5). */
+  const cancel = useCallback(async (req: GalaCancelRequest) => {
+    setBusy('cancel'); setError(null); setCancelled(null)
+    try {
+      const res = await fetch(`/api/gala/${slug}/cancel`, { method: 'POST', headers: headers(), body: JSON.stringify(req) })
+      const d = await readJson(res)
+      if (!res.ok || !d.ok || !d.event) { setError(serverError(d, { en: 'Could not cancel.', zh: '取消失败。' })); return }
+      if (d.cancellation?.all) { clearToken(slug); tokenRef.current = null }
+      apply(d as GalaCartResponse)
+      setCancelled(d.cancellation as GalaCancelResult)
+    } catch { setError(NETWORK) }
+    finally { setBusy(null) }
+  }, [slug, headers, apply])
+
   return { data, form, update, loading, busy, error, notice, dirty, save, pay, joinWaitlist, discard, sendFeedback,
+           cancel, cancelled,
            hasToken: () => tokenRef.current != null }
 }

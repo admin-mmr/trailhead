@@ -50,6 +50,8 @@ export function galaConfirmationEmailHtml(params: {
   orderId:     string
   attendees:   GalaEmailAttendee[]
   ticketTotal: number
+  /** an edit that also removed guests: their tickets' value used to pay for these */
+  credit?:     number
   donation:    number
   total:       number
   manageUrl:   string
@@ -98,6 +100,11 @@ export function galaConfirmationEmailHtml(params: {
         <td colspan="2" style="padding:8px 0;">Tickets 票款</td>
         <td style="padding:8px 0;text-align:right;">${money(p.ticketTotal)}</td>
       </tr>
+      ${(p.credit ?? 0) > 0 ? `
+      <tr>
+        <td colspan="2" style="padding:6px 0;">Credit from removed guests 已取消来宾抵扣</td>
+        <td style="padding:6px 0;text-align:right;">−${money(p.credit!)}</td>
+      </tr>` : ''}
       ${p.donation > 0 ? `
       <tr>
         <td colspan="2" style="padding:6px 0;">Extra contribution 额外捐款</td>
@@ -187,6 +194,88 @@ export function galaPayReminderEmailHtml(params: {
     <p style="font-size:12px;color:#888;margin:0;">
       If the event is full or registration is fully closed by the organizers, unpaid registrations cannot be completed.
       如名额已满或主办方完全关闭报名，未付款的报名将无法完成。
+    </p>
+  `)
+}
+
+/**
+ * Registration cancelled, or guests removed. Says who is no longer coming,
+ * what is refunded (tickets minus the flat fee — the extra contribution is
+ * kept as a donation) and how long the card refund takes.
+ */
+export function galaCancellationEmailHtml(params: {
+  firstName:  string
+  eventTitle: string
+  orderId:    string
+  /** whole registration cancelled (vs some guests removed) */
+  all:        boolean
+  names:      string[]
+  gross:      number
+  fee:        number
+  refund:     number
+  /** guests still attending after a partial removal */
+  remaining:  string[]
+  /** one edit that also added guests: who, and the removed value that paid for them */
+  added?:     string[]
+  creditUsed?: number
+  manageUrl:  string
+  testMode?:  boolean
+}): string {
+  const p = params
+  const list = (xs: string[]) => `<ul style="margin:0 0 16px;padding-left:20px;color:#555;">${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`
+  const swap = (p.added?.length ?? 0) > 0
+  const creditLine = swap && (p.creditUsed ?? 0) > 0
+    ? `<p style="color:#555;margin:0 0 8px;">${money(p.creditUsed!)} of the removed tickets pays for the guests you added. 被取消门票中的 ${money(p.creditUsed!)} 已用于支付新增来宾。</p>`
+    : ''
+  const refundLine = swap && p.refund <= 0 && p.fee <= 0
+    ? `<p style="color:#555;margin:0 0 16px;">Nothing to pay and nothing to refund. 无需付款，也无退款。</p>`
+    : p.refund > 0
+    ? `<p style="color:#555;margin:0 0 4px;">Tickets ${money(p.gross)} − processing fee ${money(p.fee)} = <strong>${money(p.refund)} refunded</strong> to your card. It usually appears in 5–10 business days.</p>
+       <p style="color:#555;margin:0 0 16px;">门票 ${money(p.gross)} − 手续费 ${money(p.fee)} = <strong>退款 ${money(p.refund)}</strong>，将退回原付款卡，通常 5–10 个工作日到账。</p>`
+    : `<p style="color:#555;margin:0 0 16px;">No refund is due (the tickets did not exceed the ${money(p.fee)} processing fee). 门票金额未超过 ${money(p.fee)} 手续费，无退款。</p>`
+  return wrap(esc(p.firstName), `
+    ${p.testMode ? testBanner() : ''}
+    <h2 style="color:#5c35a8;margin:0 0 8px;">${p.all ? 'Your gala registration is cancelled 年会报名已取消' : 'Guests removed from your gala registration 已取消部分来宾'}</h2>
+    <p style="color:#555;margin:0 0 8px;">${esc(p.eventTitle)} · ${esc(p.orderId)}</p>
+    <p style="color:#555;margin:0 0 4px;">${p.all ? 'No longer attending 不再出席：' : 'Removed 已取消：'}</p>
+    ${list(p.names)}
+    ${swap ? `<p style="color:#555;margin:0 0 4px;">Added 新增：</p>${list(p.added!)}` : ''}
+    ${creditLine}
+    ${refundLine}
+    <p style="font-size:13px;color:#777;margin:0 0 16px;">
+      Any extra contribution you made is kept as a donation to the club. 额外捐款不予退还，将作为对俱乐部的捐赠。
+    </p>
+    ${p.all ? '' : `<p style="color:#555;margin:0 0 4px;">Still attending 仍出席：</p>${list(p.remaining)}
+      <p style="margin:20px 0;">${button(p.manageUrl, 'View registration 查看报名')}</p>`}
+  `)
+}
+
+/** "Find my registration": a fresh private link to the registrant's own registration. */
+export function galaAccessLinkEmailHtml(params: {
+  firstName:  string
+  eventTitle: string
+  url:        string
+  /** already paid (view / change guests) vs an unpaid draft (finish and pay) */
+  paid:       boolean
+  testMode?:  boolean
+}): string {
+  const p = params
+  return wrap(esc(p.firstName), `
+    ${p.testMode ? testBanner() : ''}
+    <h2 style="color:#5c35a8;margin:0 0 8px;">Your ${esc(p.eventTitle)} registration</h2>
+    <p style="color:#555;margin:0 0 8px;">
+      ${p.paid
+        ? 'Here is your private link to view your registration, add or remove guests, or cancel.'
+        : 'Here is your private link to finish your registration. <strong>It is not complete until payment goes through.</strong>'}
+    </p>
+    <p style="color:#555;margin:0 0 20px;">
+      ${p.paid ? '这是您的专属链接，可查看报名、追加或删除来宾、或取消报名。' : '这是您的专属链接，可继续完成报名。<strong>付款成功后才算报名完成。</strong>'}
+    </p>
+    <p style="margin:0 0 20px;">${button(p.url, p.paid ? 'View my registration 查看我的报名' : 'Continue registration 继续报名')}</p>
+    <p style="font-size:12px;color:#888;margin:0;">
+      You asked for this link on the gala page. If you didn’t, you can ignore this email — nothing has changed.
+      This link opens your own registration, please don’t forward it.<br>
+      此邮件是您在年会页面申请的。如非本人操作，请忽略，报名不会有任何改动。此链接可直接打开您的报名，请勿转发。
     </p>
   `)
 }

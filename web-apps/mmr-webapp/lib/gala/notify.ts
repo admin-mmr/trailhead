@@ -8,11 +8,14 @@ import { pool } from '@/lib/db/connection'
 import { sendEmail } from '@/lib/email/client'
 import { APP_URL } from '@/lib/email/_layout'
 import {
-  galaConfirmationEmailHtml, galaResumeLinkEmailHtml,
+  galaAccessLinkEmailHtml, galaCancellationEmailHtml, galaConfirmationEmailHtml, galaResumeLinkEmailHtml,
 } from '@/lib/email/templates'
 import { EMAIL_TYPES } from '@/lib/email/registry'
 import { formatTimeRange } from '@/lib/gala-time'
-import { getAttendees, getOrder, type GalaAttendeeRow, type GalaEventRow, type GalaOrderRow } from '@/lib/db/gala'
+import { trackException } from '@/lib/telemetry'
+import {
+  addOrderToken, findRootByEmail, getAttendees, getOrder, type CancelOutcome, type GalaAttendeeRow, type GalaEventRow, type GalaOrderRow,
+} from '@/lib/db/gala'
 
 /** One resume-link email per address per this many minutes (anti-spam: the form is public). */
 export const RESUME_EMAIL_COOLDOWN_MIN = 10
@@ -90,7 +93,7 @@ async function groupNames(rootOrderId: string): Promise<string[]> {
   const [rows] = await pool.execute<RowDataPacket[]>(
     `SELECT a.first_name, a.last_name
        FROM gala_attendees a JOIN gala_orders o ON o.order_id = a.order_id
-      WHERE (o.order_id = ? OR o.parent_order_id = ?) AND o.status = 'paid'
+      WHERE (o.order_id = ? OR o.parent_order_id = ?) AND o.status = 'paid' AND a.cancelled_at IS NULL
       ORDER BY o.paid_at, a.position`, [rootOrderId, rootOrderId])
   return rows.map(r => `${r.first_name} ${r.last_name}`)
 }
@@ -143,6 +146,7 @@ export async function sendGalaPaidEmails(orderId: string, livemode: boolean): Pr
             orderId,
             attendees:    attendees.map(a => ({ name: `${a.firstName} ${a.lastName}`, priceType: a.priceType, price: a.price })),
             ticketTotal:  order.ticketTotal ?? 0,
+            credit:       order.creditAmount,
             donation:     order.donation,
             total:        order.total ?? 0,
             // Anonymous registrants come back through the link in their draft email;
@@ -163,5 +167,74 @@ export async function sendGalaPaidEmails(orderId: string, livemode: boolean): Pr
     }))
   } catch (err) {
     console.error('[gala/notify] paid emails failed:', err)
+  }
+}
+
+/** After a cancellation: tell the registrant who was removed and what is refunded. Never throws. */
+export async function sendGalaCancellationEmail(ev: GalaEventRow, c: CancelOutcome): Promise<void> {
+  try {
+    const order = await getOrder(c.rootOrderId)
+    if (!order?.email) return
+    await sendEmail({
+      to:      order.email,
+      subject: `${ev.isTest ? '[TEST] ' : ''}${c.all ? 'Gala registration cancelled' : 'Gala registration updated'} · 年会报名${c.all ? '已取消' : '已更新'}`,
+      html:    galaCancellationEmailHtml({
+        firstName:  order.firstName,
+        eventTitle: ev.titleZh ? `${ev.titleEn} · ${ev.titleZh}` : ev.titleEn,
+        orderId:    order.orderId,
+        all:        c.all,
+        names:      c.names,
+        gross:      c.gross,
+        fee:        c.fee,
+        refund:     c.refund,
+        remaining:  c.all ? [] : await groupNames(order.orderId),
+        added:      c.added ?? [],
+        creditUsed: c.creditUsed ?? 0,
+        manageUrl:  galaPageUrl(ev.slug),
+        testMode:   ev.isTest,
+      }),
+      emailType: EMAIL_TYPES.gala_cancellation,
+      memberId:  order.ownerMemberId ?? undefined,
+    })
+  } catch (err) {
+    await trackException(err, { area: 'gala_cancel_email', orderId: c.rootOrderId })
+  }
+}
+
+/**
+ * "Find my registration" (non-members have no login): if `email` is the
+ * registrant address of a registration for this event, mint a fresh private
+ * link and email it THERE — never to anyone else. Throttled per address like
+ * the resume link. The caller must answer the same way whether or not
+ * anything was sent, so the form can't reveal who registered. Never throws.
+ */
+export async function sendAccessLink(ev: GalaEventRow, email: string): Promise<boolean> {
+  try {
+    const root = await findRootByEmail(ev.id, email)
+    if (!root?.email) return false
+    const [recent] = await pool.execute<RowDataPacket[]>(
+      `SELECT 1 FROM gala_orders
+        WHERE email = ? AND resume_email_sent_at > UTC_TIMESTAMP() - INTERVAL ${RESUME_EMAIL_COOLDOWN_MIN} MINUTE
+        LIMIT 1`, [root.email])
+    if (recent.length) return false
+    const token = await addOrderToken(root.orderId, 'resume')
+    await sendEmail({
+      to:        root.email,
+      subject:   `${ev.isTest ? '[TEST] ' : ''}Your link to your ${ev.titleEn} registration · 年会报名链接`,
+      html:      galaAccessLinkEmailHtml({
+        firstName:  root.firstName,
+        eventTitle: ev.titleZh ? `${ev.titleEn} · ${ev.titleZh}` : ev.titleEn,
+        url:        galaPageUrl(ev.slug, token),
+        paid:       root.status === 'paid',
+        testMode:   ev.isTest,
+      }),
+      emailType: EMAIL_TYPES.gala_access_link,
+      memberId:  root.ownerMemberId ?? undefined,
+    })
+    await pool.execute('UPDATE gala_orders SET resume_email_sent_at = UTC_TIMESTAMP() WHERE order_id = ?', [root.orderId])
+    return true
+  } catch (err) {
+    await trackException(err, { area: 'gala_access_link' })
+    return false
   }
 }

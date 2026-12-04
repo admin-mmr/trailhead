@@ -37,6 +37,10 @@ export const CartSchema = z.object({
     firstName: name, lastName: name, memberId: optionalMemberId,
     email: z.string().trim().max(GALA_LIMITS.emailMax).email().or(z.literal('')).nullish(),
   })).max(20),
+  removeGuests: z.array(z.object({
+    orderId:  z.string().regex(/^GALA-[A-Z0-9]{8}$/),
+    position: z.number().int().min(0).max(100),
+  })).max(50).optional(),
   // whole cents only, never negative
   donation:  z.number().min(0).max(GALA_LIMITS.donationMax)
                .refine(n => Math.round(n * 100) === n * 100, 'Use dollars and cents'),

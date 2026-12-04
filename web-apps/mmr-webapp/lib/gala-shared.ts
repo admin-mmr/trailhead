@@ -10,6 +10,8 @@
 // member and recomputes at checkout; the client figure is display-only.
 // ============================================================
 
+import type { ChangeTotals, GalaRefundView } from './gala-refunds-shared'
+
 export type GalaOrderStatus = 'draft' | 'checkout' | 'paid' | 'waitlist' | 'expired' | 'cancelled'
 export type PriceType = 'member' | 'nonmember'
 
@@ -71,6 +73,10 @@ export interface GalaEventPublic {
   hardClosed:           boolean
   /** TEST RUN: payment is simulated, nothing is charged, registrations are not real */
   isTest:               boolean
+  /** last moment (UTC ISO) a paid registration may be cancelled; null = cancellations off */
+  cancelDeadline:       string | null
+  /** cancelling / removing guests is allowed right now */
+  canCancel:            boolean
 }
 
 /** Seats left is only shown at or below this — a big number makes people wait (tester feedback). */
@@ -94,6 +100,8 @@ export interface CartInput {
   memberId?: string | null
   guests:    CartAttendeeInput[]
   donation:  number
+  /** editing a PAID registration: already-paid guests to remove in this same edit */
+  removeGuests?: { orderId: string; position: number }[]
 }
 
 export interface PricedAttendee {
@@ -126,6 +134,10 @@ export interface GalaCartView {
   ticketTotal: number
   donation:    number
   total:       number
+  /** editing a paid registration: paid guests this edit removes (still attending until it settles) */
+  removals:    { orderId: string; position: number; firstName: string; lastName: string; price: number }[]
+  /** editing a paid registration: how the edit settles (null for a first registration) */
+  change:      ChangeTotals | null
 }
 
 export interface GalaPaidOrderView {
@@ -137,7 +149,8 @@ export interface GalaPaidOrderView {
   email:     string
   wechatId:  string | null
   team:      string | null
-  attendees: { firstName: string; lastName: string; priceType: PriceType }[]
+  /** people still attending (cancelled ones are left out) */
+  attendees: { position: number; isRegistrant: boolean; firstName: string; lastName: string; priceType: PriceType; price: number }[]
   ticketTotal: number
   donation:  number
   total:     number
@@ -152,6 +165,8 @@ export interface GalaCartResponse {
   paidOrders: GalaPaidOrderView[]
   /** the caller had an unpaid registration that a hard close expired */
   expiredOrder: boolean
+  /** refunds already made on this registration (guests removed) */
+  refunds:    GalaRefundView[]
   /** present only when this request created an anonymous cart */
   resumeToken?: string
 }
@@ -192,3 +207,7 @@ export function cartTotals(attendees: { priceType: PriceType; price: number }[],
 export function galaTokenKey(slug: string): string {
   return `gala:${slug}:token`
 }
+
+// Cancellation / edit pricing lives in its own file (300-line rule); re-exported
+// so every caller keeps importing from '@/lib/gala-shared'.
+export * from './gala-refunds-shared'

@@ -31,7 +31,11 @@ function sameName(a: string, b: string): boolean {
 
 export function normalizeMemberId(raw: string | null | undefined): string | null {
   const id = (raw ?? '').trim().toUpperCase()
-  return id ? id : null
+  if (!id) return null
+  // Member IDs are a letter + digits (A0123). On a phone keyboard people type
+  // the letter O for zero (tester typed "A066o"), so fix look-alikes in the
+  // digit part only — the leading letter is left alone.
+  return id[0] + id.slice(1).replace(/O/g, '0').replace(/[IL]/g, '1')
 }
 
 /**
@@ -146,6 +150,7 @@ export async function assertNotAlreadyRegistered(
        JOIN gala_orders o ON o.order_id = a.order_id
       WHERE o.event_id = ?
         AND o.order_id <> ?
+        AND a.cancelled_at IS NULL
         AND (o.status = 'paid'
              OR (o.status = 'checkout' AND o.checkout_expires_at > UTC_TIMESTAMP()))
         AND (${nameClauses}${idClause})`,

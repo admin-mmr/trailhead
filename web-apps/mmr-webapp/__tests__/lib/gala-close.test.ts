@@ -20,7 +20,7 @@ import { sendEmail } from '@/lib/email/client'
 const CLOSE = '2027-01-16T04:59:59Z' // end of Jan 15 in New York
 const EV: GalaEventRow = {
   id: 1, slug: 'gala-2027', titleEn: 'Gala', titleZh: null, eventDate: '2027-02-13', startTime: null, endTime: null, venueName: null, venueAddress: null, highlightsUrl: null, closesAt: CLOSE,
-  capacity: 250, memberPrice: 60, nonmemberPrice: 70, maxGuests: 6, status: 'open', isTest: false,
+  capacity: 250, memberPrice: 60, nonmemberPrice: 70, maxGuests: 6, status: 'open', isTest: false, cancelDeadline: null,
 }
 const before = '2027-01-10T12:00:00Z'
 const after  = '2027-01-17T12:00:00Z'

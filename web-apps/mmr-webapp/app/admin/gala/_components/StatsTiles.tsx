@@ -28,9 +28,11 @@ export function StatsTiles(props: { t: T; stats: GalaStats; capacity: number; is
         sub={t('paid + payment pages open now', '已付款 + 正在付款')} />
       <Tile tone={isTest ? 'muted' : 'default'}
         label={isTest ? t('Simulated total (no money)', '模拟金额（未收款）') : t('Collected', '已收款')}
-        value={usd(s.ticketRevenue + s.donations)}
-        sub={t(`tickets ${usd(s.ticketRevenue)} · donations ${usd(s.donations)}`,
-               `票款 ${usd(s.ticketRevenue)} · 捐款 ${usd(s.donations)}`)} />
+        value={usd(s.ticketRevenue + s.donations - s.refunded)}
+        sub={t(`tickets ${usd(s.ticketRevenue)} · donations ${usd(s.donations)}`
+               + (s.refunded || s.refundFees ? ` · refunded −${usd(s.refunded)} (fees kept ${usd(s.refundFees)})` : ''),
+               `票款 ${usd(s.ticketRevenue)} · 捐款 ${usd(s.donations)}`
+               + (s.refunded || s.refundFees ? ` · 已退款 −${usd(s.refunded)}（保留手续费 ${usd(s.refundFees)}）` : ''))} />
       <Tile tone={p.draft.orders + p.checkout.orders ? 'amber' : 'default'}
         label={t('Not paid yet', '未付款')} value={`${p.draft.people + p.checkout.people}`}
         sub={t(`${p.draft.orders + p.checkout.orders} drafts · ${p.waitlist.people} waitlist · ${p.expired.people} expired`,

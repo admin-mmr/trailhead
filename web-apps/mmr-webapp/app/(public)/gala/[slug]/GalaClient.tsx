@@ -10,6 +10,8 @@ import { SummaryPanel } from './_components/SummaryPanel'
 import { Banner, CartStatus, PaidOrders } from './_components/StatusPanels'
 import { FeedbackCard, TestRunBanner } from './_components/TestRunPanels'
 import { EventHeader } from './_components/EventHeader'
+import { CancelPanel } from './_components/CancelPanel'
+import { FindRegistration } from './_components/FindRegistration'
 import { useMemberChecks } from './_components/useMemberChecks'
 import { money } from './_components/fields'
 import { formatNY } from '@/lib/gala-time'
@@ -46,9 +48,15 @@ export default function GalaClient({ slug }: { slug: string }) {
   // if it was started before it (cart.canPay). A new one needs it open.
   const canStart = ev.registrationOpen
   const lateCheckIn = cart != null && cart.canPay && !ev.registrationOpen
-  const showForm = cart != null ? cart.canPay : canStart && (!isPaid || addingGuests)
-  const paidGuests = paidOrders.flatMap(o => o.attendees).length - (isPaid ? 1 : 0)
-  const guestRoom = Math.max(0, ev.maxGuests - (isTopUp ? paidGuests : 0))
+  // A paid registration can be edited (add and/or remove guests in one go)
+  // while registration is open, or — removals only — while cancellations are.
+  const canEdit = isPaid && (canStart || ev.canCancel)
+  const showForm = cart != null ? cart.canPay : (canStart && !isPaid) || (canEdit && addingGuests)
+  const paidGuestList = paidOrders.flatMap(o => o.attendees.filter(a => !a.isRegistrant).map(a => ({
+    key: `${o.orderId}#${a.position}`, firstName: a.firstName, lastName: a.lastName, priceType: a.priceType, price: a.price,
+  })))
+  const removedPrices = paidGuestList.filter(p => g.form.removeGuests.includes(p.key)).map(p => p.price)
+  const guestRoom = Math.max(0, ev.maxGuests - (isTopUp ? paidGuestList.length - removedPrices.length : 0))
 
   return (
     <Shell testRun={ev.isTest}>
@@ -84,6 +92,17 @@ export default function GalaClient({ slug }: { slug: string }) {
                '这是用于收集反馈的测试版。请像真实报名一样填写——付款按钮只会模拟付款，不会扣款。确认邮件会标注 [TEST]。')}
           </Banner>
         )}
+        {g.cancelled && (
+          <Banner tone="green">
+            {(g.cancelled.all ? t('Your registration is cancelled.', '您的报名已取消。') : t(`${g.cancelled.people} guest(s) removed.`, `已取消 ${g.cancelled.people} 位来宾。`))}{' '}
+            {g.cancelled.refund <= 0 && g.cancelled.fee <= 0 ? t('Change saved — nothing to pay or refund.', '修改已保存，无需付款也无退款。')
+              : g.cancelled.refund <= 0 ? t('No refund is due.', '无退款。')
+              : g.cancelled.status === 'simulated' ? t(`Refund of ${money(g.cancelled.refund)} simulated — nothing was charged.`, `模拟退款 ${money(g.cancelled.refund)}，未实际扣款。`)
+              : g.cancelled.status === 'failed' ? t(`Your seats are released. The ${money(g.cancelled.refund)} refund could not be sent automatically — the club has been notified and will process it.`, `名额已释放。${money(g.cancelled.refund)} 退款未能自动发出，俱乐部已收到通知，会尽快处理。`)
+              : t(`${money(g.cancelled.refund)} is being refunded to your card (tickets ${money(g.cancelled.gross)} − ${money(g.cancelled.fee)} fee); it usually appears in 5–10 business days. A confirmation email is on its way.`,
+                  `${money(g.cancelled.refund)} 将退回原付款卡（门票 ${money(g.cancelled.gross)} − 手续费 ${money(g.cancelled.fee)}），通常 5–10 个工作日到账。确认邮件已发送。`)}
+          </Banner>
+        )}
         {g.notice === 'test_paid' && (
           <Banner tone="green">{t('Simulated payment done — nothing was charged. Check your inbox for the [TEST] confirmation email, then tell us what you think below.',
                                   '模拟付款完成，未扣任何费用。请查收标注 [TEST] 的确认邮件，然后在下方告诉我们您的意见。')}</Banner>
@@ -103,12 +122,14 @@ export default function GalaClient({ slug }: { slug: string }) {
 
         <PaidOrders t={t} orders={paidOrders} isTest={ev.isTest} />
         <CartStatus t={t} cart={cart} onResume={g.pay} busy={!!g.busy} />
+        <CancelPanel t={t} lang={lang} ev={ev} orders={paidOrders} refunds={g.data.refunds ?? []}
+          busy={g.busy === 'cancel'} onCancel={g.cancel} />
 
-        {isPaid && !showForm && canStart && guestRoom > 0 && (
+        {canEdit && !showForm && (
           <button type="button" onClick={() => setAddingGuests(true)}
             className="w-full py-3 rounded-xl border-2 border-dashed border-lantern-line text-lantern-ink font-medium
                        hover:border-brand-crimson hover:text-brand-crimson">
-            {t('Add more family & friends', '追加亲属朋友')}
+            {t('Change guests (add or remove)', '修改来宾（追加或删除）')}
           </button>
         )}
 
@@ -119,13 +140,16 @@ export default function GalaClient({ slug }: { slug: string }) {
                 signedIn={signedIn} meActive={me?.active ?? null} check={registrantCheck} />
             )}
             <GuestsSection t={t} form={g.form} update={g.update} maxGuests={guestRoom}
-              checks={guestChecks} isTopUp={isTopUp} />
+              checks={guestChecks} isTopUp={isTopUp} paidGuests={isTopUp ? paidGuestList : []}
+              canAdd={!isTopUp || ev.registrationOpen} />
             <SummaryPanel t={t} ev={ev} form={g.form} update={g.update} cart={cart} dirty={g.dirty}
               isTopUp={isTopUp} signedIn={signedIn} meActive={me?.active ?? false} busy={g.busy}
               live={{ registrant: registrantCheck, guests: guestChecks, pending: live.pending }}
-              onSave={g.save} onPay={g.pay} onDiscard={g.discard} />
+              onSave={g.save} onPay={g.pay} onDiscard={g.discard} removedPrices={removedPrices} />
           </>
         )}
+
+        {!signedIn && !isPaid && !cart && !expiredOrder && <FindRegistration slug={slug} t={t} />}
 
         {ev.isTest && <FeedbackCard t={t} busy={g.busy === 'feedback'} send={g.sendFeedback} />}
       </div>

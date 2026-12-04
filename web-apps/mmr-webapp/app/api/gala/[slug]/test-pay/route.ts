@@ -8,6 +8,7 @@ import { assertTestEvent, beginCheckout, completeTestOrder, getGalaEvent } from 
 import { buildCartResponse } from '@/lib/gala/cart-response'
 import { sendGalaPaidEmails } from '@/lib/gala/notify'
 import { getCaller, withGala } from '@/lib/gala/route-helpers'
+import { settleIfNoPayment } from '@/lib/gala/settle'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,6 +16,9 @@ export const POST = withGala(async (req: Request, { params }: { params: { slug: 
   const ev = await getGalaEvent(params.slug)
   assertTestEvent(ev)
   const caller = await getCaller(req)
+
+  const settled = await settleIfNoPayment(ev, caller)
+  if (settled) return NextResponse.json(settled)
 
   const frozen = await beginCheckout(ev, caller)
   await completeTestOrder(ev, frozen.order.orderId)

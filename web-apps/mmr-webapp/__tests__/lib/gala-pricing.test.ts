@@ -9,7 +9,7 @@ jest.mock('@/lib/auth/session', () => ({ getSession: jest.fn() }))
 jest.mock('next/server', () => ({ NextResponse: { json: jest.fn((body: unknown, init?: { status?: number }) => ({ status: init?.status ?? 200, body })) } }))
 
 import { cartTotals, priceFor, toCents } from '@/lib/gala-shared'
-import { checkMembers } from '@/lib/db/gala/members'
+import { checkMembers, normalizeMemberId } from '@/lib/db/gala/members'
 import { CartSchema, getCaller, withGala } from '@/lib/gala/route-helpers'
 import { GalaError } from '@/lib/db/gala/types'
 import { pool } from '@/lib/db/connection'
@@ -66,6 +66,15 @@ describe('checkMembers', () => {
     const r = await checkMembers([{ memberId: null, lastName: 'X' }])
     expect(r[0].check).toBe('nonmember')
     expect(execute).not.toHaveBeenCalled()
+  })
+})
+
+describe('normalizeMemberId', () => {
+  it('fixes letter-for-digit look-alikes typed on a phone, but not the leading letter', () => {
+    expect(normalizeMemberId(' a066o ')).toBe('A0660')
+    expect(normalizeMemberId('AO12l')).toBe('A0121')
+    expect(normalizeMemberId('A0123')).toBe('A0123')
+    expect(normalizeMemberId('  ')).toBeNull()
   })
 })
 

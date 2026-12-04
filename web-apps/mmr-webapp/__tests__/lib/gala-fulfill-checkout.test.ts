@@ -72,7 +72,7 @@ describe('fulfillGalaOrder', () => {
 describe('beginCheckout capacity', () => {
   const EV: GalaEventRow = {
     id: 1, slug: 'gala-2027', titleEn: 'Gala', titleZh: null, eventDate: '2999-02-13', startTime: null, endTime: null, venueName: null, venueAddress: null, highlightsUrl: null,
-    closesAt: '2999-01-16T04:59:59Z', capacity: 250, memberPrice: 60, nonmemberPrice: 70, maxGuests: 6, status: 'open', isTest: false,
+    closesAt: '2999-01-16T04:59:59Z', capacity: 250, memberPrice: 60, nonmemberPrice: 70, maxGuests: 6, status: 'open', isTest: false, cancelDeadline: null,
   }
 
   it('throws code=full and rolls back when the hold would exceed capacity', async () => {
@@ -108,7 +108,7 @@ describe('test runs', () => {
   const REAL: GalaEventRow = {
     id: 1, slug: 'gala-2027', titleEn: 'Gala', titleZh: null, eventDate: '2999-02-13', startTime: null, endTime: null, venueName: null, venueAddress: null, highlightsUrl: null,
     closesAt: '2999-01-16T04:59:59Z', capacity: 250, memberPrice: 60, nonmemberPrice: 70, maxGuests: 6,
-    status: 'open', isTest: false,
+    status: 'open', isTest: false, cancelDeadline: null,
   }
   const TEST: GalaEventRow = { ...REAL, id: 2, slug: 'gala-2027-test', isTest: true }
 
@@ -123,9 +123,11 @@ describe('test runs', () => {
     ;(pool.execute as jest.Mock).mockReset().mockResolvedValue([{ affectedRows: 1 }])
     expect(await completeTestOrder(TEST, 'GALA-X')).toBe(true)
     const calls = (pool.execute as jest.Mock).mock.calls
-    expect(calls).toHaveLength(1)
+    // 1) mark paid (is_test re-checked in SQL)  2) apply an edit's removals, if any
+    expect(calls).toHaveLength(2)
     expect(calls[0][0]).toMatch(/e\.is_test = 1/)
-    expect(calls[0][0]).not.toMatch(/payments|gmail_transactions/)
+    expect(calls[1][0]).toMatch(/JOIN gala_order_removals/)
+    for (const [sql] of calls) expect(sql).not.toMatch(/payments|gmail_transactions/)
     expect(calls[0][1]).toEqual(['TEST-NO-PAYMENT', 'GALA-X'])
   })
 })

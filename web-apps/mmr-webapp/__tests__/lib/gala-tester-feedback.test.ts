@@ -73,7 +73,7 @@ describe('live member check', () => {
   it('a wrong ID / last name is priced as non-member straight away; pending rows assume member', () => {
     const ev = { memberPrice: 60, nonmemberPrice: 70 } as GalaEventPublic
     const form = {
-      firstName: 'Wei', lastName: 'Chen', email: '', wechatId: '', team: '', memberId: 'A0002', donation: '',
+      firstName: 'Wei', lastName: 'Chen', email: '', wechatId: '', team: '', memberId: 'A0002', donation: '', removeGuests: [],
       guests: [{ firstName: 'Mei', lastName: 'Chen', memberId: 'A0001', email: '' },
                { firstName: 'Bo', lastName: 'Li', memberId: 'A0009', email: '' }],
     }

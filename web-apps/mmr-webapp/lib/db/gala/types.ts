@@ -46,6 +46,8 @@ export interface GalaEventRow {
   status:               'draft' | 'open' | 'closed'
   /** rehearsal event: simulated payment, no money, everything marked TEST */
   isTest:               boolean
+  /** UTC ISO; null = cancellations off */
+  cancelDeadline:       string | null
 }
 
 export interface GalaOrderRow {
@@ -61,6 +63,8 @@ export interface GalaOrderRow {
   team:              string | null
   donation:          number
   ticketTotal:       number | null
+  /** removed guests' ticket value that paid part of this order (an edit) */
+  creditAmount:      number
   total:             number | null
   stripeSessionId:   string | null
   /** UTC ISO strings (formatted in SQL so the host time zone can't shift them) */
