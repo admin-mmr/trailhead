@@ -60,6 +60,8 @@ export const EMAIL_TYPES = {
   gala_resume_link:        'gala_resume_link',
   gala_guest_confirmation: 'gala_guest_confirmation',
   gala_pay_reminder:       'gala_pay_reminder',
+  gala_cancellation:       'gala_cancellation',
+  gala_access_link:        'gala_access_link',
 } as const
 
 export type EmailType = (typeof EMAIL_TYPES)[keyof typeof EMAIL_TYPES]

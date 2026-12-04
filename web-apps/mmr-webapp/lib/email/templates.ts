@@ -50,5 +50,7 @@ export {
   galaConfirmationEmailHtml,
   galaResumeLinkEmailHtml,
   galaPayReminderEmailHtml,
+  galaCancellationEmailHtml,
+  galaAccessLinkEmailHtml,
   type GalaEmailAttendee,
 } from './templates/gala'

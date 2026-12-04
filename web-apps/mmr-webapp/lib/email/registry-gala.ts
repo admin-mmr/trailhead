@@ -11,6 +11,8 @@ import {
   galaConfirmationEmailHtml,
   galaResumeLinkEmailHtml,
   galaPayReminderEmailHtml,
+  galaCancellationEmailHtml,
+  galaAccessLinkEmailHtml,
 } from './templates'
 
 export const GALA_TEMPLATE_PREVIEWS: TemplatePreview[] = [
@@ -96,6 +98,40 @@ export const GALA_TEMPLATE_PREVIEWS: TemplatePreview[] = [
         closed:     true,
         attendees:  ['Wei Chen', 'Mei Chen', 'Sam Guest'],
         resumeUrl:  '/gala/gala-2027?t=SAMPLE-TOKEN-NOT-VALID',
+      }),
+  },
+  {
+    id:          'gala_cancellation',
+    emailType:   'gala_cancellation',
+    label:       'Gala — registration cancelled / guests removed',
+    description: 'Sent to the registrant when they cancel the whole registration or remove guests from the gala page (until the cancel deadline). Shows tickets − $5 fee = refund; the extra contribution is kept. Preview shows guests removed.',
+    subject:     'Gala registration updated — refund on its way',
+    render: () =>
+      galaCancellationEmailHtml({
+        firstName:  'Wei',
+        eventTitle: 'Misty Mountain Runners 2027 Annual Gala',
+        orderId:    'GALA-SAMPLE00',
+        all:        false,
+        names:      ['Sam Guest'],
+        gross:      70,
+        fee:        5,
+        refund:     65,
+        remaining:  ['Wei Chen', 'Mei Chen'],
+        manageUrl:  '/gala/gala-2027',
+      }),
+  },
+  {
+    id:          'gala_access_link',
+    emailType:   'gala_access_link',
+    label:       'Gala — find my registration (private link)',
+    description: 'Sent when someone types their email in "Find my registration" on the gala page (non-members have no login). Goes only to the registrant address on file, at most once per 10 minutes; the page shows the same message whether or not a registration exists.',
+    subject:     'Your link to your MMR gala registration',
+    render: () =>
+      galaAccessLinkEmailHtml({
+        firstName:  'Sam',
+        eventTitle: 'Misty Mountain Runners 2027 Annual Gala',
+        url:        '/gala/gala-2027?t=SAMPLE-TOKEN-NOT-VALID',
+        paid:       true,
       }),
   },
 ]

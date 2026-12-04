@@ -21,9 +21,15 @@ export function ControlsCard(props: { t: T; lang: string; ev: AdminEvent; busy: 
   const state = registrationState(ev)
   const [closeAt, setCloseAt] = useState(utcIsoToNyLocal(ev.closesAt))
   const [capacity, setCapacity] = useState(String(ev.capacity))
+  const [cancelBy, setCancelBy] = useState(ev.cancelDeadline ? utcIsoToNyLocal(ev.cancelDeadline) : '')
   const [remindOnClose, setRemindOnClose] = useState(true)
   const [forceRemind, setForceRemind] = useState(false)
   useEffect(() => { setCloseAt(utcIsoToNyLocal(ev.closesAt)); setCapacity(String(ev.capacity)) }, [ev.closesAt, ev.capacity])
+  useEffect(() => { setCancelBy(ev.cancelDeadline ? utcIsoToNyLocal(ev.cancelDeadline) : '') }, [ev.cancelDeadline])
+  const saveCancelBy = (off: boolean) => {
+    const iso = off ? null : nyLocalToUtcIso(cancelBy)
+    if (off || iso) act('cancelBy', '', { cancelDeadline: iso }, 'PATCH')
+  }
 
   const spin = (name: string) => busy === name && <Loader2 className="h-4 w-4 animate-spin" />
   const saveClose = () => {
@@ -74,6 +80,29 @@ export function ControlsCard(props: { t: T; lang: string; ev: AdminEvent; busy: 
           </div>
         </label>
       </div>
+
+      <label className="block border-t border-lantern-line pt-4">
+        <span className="block text-sm font-medium text-lantern-ink mb-1">
+          {t('Cancellations allowed until (New York time)', '允许取消报名截至（纽约时间）')}
+        </span>
+        <div className="flex flex-wrap gap-2">
+          <input type="datetime-local" value={cancelBy} onChange={e => setCancelBy(e.target.value)}
+            className="flex-1 min-w-[12rem] px-3 py-2 border border-lantern-line rounded-xl" />
+          <button type="button" onClick={() => saveCancelBy(false)} disabled={!!busy || !cancelBy}
+            className={`${btn} border border-lantern-line`}>{spin('cancelBy')}{t('Save', '保存')}</button>
+          {ev.cancelDeadline && (
+            <button type="button" onClick={() => saveCancelBy(true)} disabled={!!busy}
+              className={`${btn} border border-lantern-line`}>{t('Turn off', '关闭取消')}</button>
+          )}
+        </div>
+        <span className="block text-xs text-lantern-ink-soft mt-1">
+          {ev.cancelDeadline
+            ? t(`On until ${formatNY(ev.cancelDeadline, 'en')}. Paid registrants can cancel or remove guests; the card is refunded tickets − $5, the extra contribution is kept.`,
+                `开放至 ${formatNY(ev.cancelDeadline, 'zh')}。已付款者可取消报名或删除来宾；退款为门票 − $5，额外捐款不退。`)
+            : t('Off — nobody can cancel. Set a date to allow cancellations with refund (tickets − $5).',
+                '未开放——任何人都不能取消。设置日期后可取消并退款（门票 − $5）。')}
+        </span>
+      </label>
 
       <div className="border-t border-lantern-line pt-4 grid gap-4 lg:grid-cols-3">
         <div>

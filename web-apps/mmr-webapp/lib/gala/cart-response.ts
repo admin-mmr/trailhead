@@ -4,10 +4,18 @@
 
 import { pool } from '@/lib/db/connection'
 import {
-  canPayOrder, countSeatsTaken, findRegistration, getAttendees, getSessionMemberProfile, toCartView,
-  toPaidView, toPublicEvent, type GalaCaller, type GalaEventRow,
+  canCancelNow, canPayOrder, countSeatsTaken, removalViews, findRegistration, getAttendees, getSessionMemberProfile, refundsForRegistration,
+  toCartView, toPaidView, toPublicEvent, type GalaCaller, type GalaEventRow, type GalaOrderRow,
 } from '@/lib/db/gala'
 import type { GalaCartResponse, GalaCartView } from '@/lib/gala-shared'
+
+/** The open cart as the page shows it. A removal-only edit can be confirmed while cancellations are open. */
+async function openCartView(ev: GalaEventRow, order: GalaOrderRow): Promise<GalaCartView> {
+  const attendees = await getAttendees(order.orderId)
+  const removals = await removalViews(order.orderId)
+  const removalOnly = removals.length > 0 && attendees.length === 0 && order.donation <= 0
+  return toCartView(order, attendees, { canPay: canPayOrder(ev, order) || (removalOnly && canCancelNow(ev)), removals })
+}
 
 export async function buildCartResponse(
   ev: GalaEventRow,
@@ -17,7 +25,7 @@ export async function buildCartResponse(
   const reg = await findRegistration(ev.id, caller)
   const cart = opts.cart
     ?? (reg.openCart
-      ? toCartView(reg.openCart, await getAttendees(reg.openCart.orderId), { canPay: canPayOrder(ev, reg.openCart) })
+      ? await openCartView(ev, reg.openCart)
       : null)
 
   let me: GalaCartResponse['me']
@@ -38,6 +46,7 @@ export async function buildCartResponse(
     cart,
     paidOrders: await Promise.all(reg.paidOrders.map(toPaidView)),
     expiredOrder: reg.expired,
+    refunds:    reg.root?.status === 'paid' ? await refundsForRegistration(reg.root.orderId) : [],
     ...(opts.resumeToken ? { resumeToken: opts.resumeToken } : {}),
   }
 }

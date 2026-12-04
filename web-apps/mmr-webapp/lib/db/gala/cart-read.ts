@@ -13,7 +13,7 @@
 import { createHash, randomBytes } from 'crypto'
 import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise'
 import { pool } from '@/lib/db/connection'
-import { cartTotals, type GalaCartView, type GalaPaidOrderView, type MemberCheck } from '@/lib/gala-shared'
+import { cartTotals, changeTotals, type GalaCartView, type GalaPaidOrderView, type MemberCheck } from '@/lib/gala-shared'
 import { OPEN_STATUSES, type GalaAttendeeRow, type GalaCaller, type GalaOrderRow } from './types'
 
 type Queryable = Pool | PoolConnection
@@ -40,7 +40,7 @@ export function newOrderId(): string {
 export function orderColumns(alias = ''): string {
   const a = alias ? `${alias}.` : ''
   const plain = ['order_id', 'event_id', 'parent_order_id', 'owner_member_id', 'status', 'first_name',
-    'last_name', 'email', 'wechat_id', 'team', 'donation_amount', 'ticket_total', 'total', 'stripe_session_id']
+    'last_name', 'email', 'wechat_id', 'team', 'donation_amount', 'ticket_total', 'credit_amount', 'total', 'stripe_session_id']
   const times = ['checkout_expires_at', 'paid_at', 'created_at']
   return [
     ...plain.map(c => `${a}${c}`),
@@ -63,6 +63,7 @@ export function rowToOrder(r: RowDataPacket): GalaOrderRow {
     team:              r.team ?? null,
     donation:          Number(r.donation_amount ?? 0),
     ticketTotal:       r.ticket_total == null ? null : Number(r.ticket_total),
+    creditAmount:      Number(r.credit_amount ?? 0),
     total:             r.total == null ? null : Number(r.total),
     stripeSessionId:   r.stripe_session_id ?? null,
     checkoutExpiresAt: r.checkout_expires_at ?? null,
@@ -80,7 +81,7 @@ export async function getOrder(orderId: string, db: Queryable = pool): Promise<G
 export async function getAttendees(orderId: string, db: Queryable = pool): Promise<GalaAttendeeRow[]> {
   const [rows] = await db.execute<RowDataPacket[]>(
     `SELECT position, is_registrant, first_name, last_name, email, member_id, price_type, price
-       FROM gala_attendees WHERE order_id = ? ORDER BY position`, [orderId])
+       FROM gala_attendees WHERE order_id = ? AND cancelled_at IS NULL ORDER BY position`, [orderId])
   return rows.map(r => ({
     position:     Number(r.position),
     isRegistrant: Number(r.is_registrant) === 1,
@@ -110,11 +111,19 @@ const ROOT_PRIORITY = `CASE o.status WHEN 'paid' THEN 0 WHEN 'expired' THEN 2 EL
 async function findRoot(eventId: number, caller: GalaCaller): Promise<GalaOrderRow | null> {
   const cols = orderColumns('o')
   if (caller.memberId) {
+    // Their own orders (made while signed in) — and a registration made while
+    // signed OUT that names them as the registrant. The registrant's member_id
+    // is stored only after MemberID + last name were verified, so a member who
+    // registered without logging in finds it here once they sign in.
     const [rows] = await pool.execute<RowDataPacket[]>(
       `SELECT ${cols} FROM gala_orders o
-        WHERE o.event_id = ? AND o.owner_member_id = ? AND o.parent_order_id IS NULL AND o.status <> 'cancelled'
+        WHERE o.event_id = ? AND o.parent_order_id IS NULL AND o.status <> 'cancelled'
+          AND (o.owner_member_id = ?
+               OR (o.owner_member_id IS NULL AND o.status = 'paid' AND EXISTS (
+                     SELECT 1 FROM gala_attendees a
+                      WHERE a.order_id = o.order_id AND a.is_registrant = 1 AND a.member_id = ?)))
         ORDER BY ${ROOT_PRIORITY} LIMIT 1`,
-      [eventId, caller.memberId])
+      [eventId, caller.memberId, caller.memberId])
     return rows[0] ? rowToOrder(rows[0]) : null
   }
   if (caller.token) {
@@ -164,15 +173,17 @@ function storedCheck(a: GalaAttendeeRow): MemberCheck {
 export function toCartView(
   order: GalaOrderRow,
   attendees: GalaAttendeeRow[],
-  opts: { canPay: boolean; checks?: MemberCheck[] }
+  opts: { canPay: boolean; checks?: MemberCheck[]; removals?: GalaCartView['removals'] }
 ): GalaCartView {
+  const isTopUp = order.parentOrderId != null
+  const removals = opts.removals ?? []
   const { checks } = opts
   const totals = cartTotals(attendees, order.donation)
   return {
     orderId:   order.orderId,
     status:    order.status,
     canPay:    opts.canPay,
-    isTopUp:   order.parentOrderId != null,
+    isTopUp,
     firstName: order.firstName,
     lastName:  order.lastName,
     email:     order.email,
@@ -183,7 +194,9 @@ export function toCartView(
     nonmemberCount: totals.nonmemberCount,
     ticketTotal:    totals.ticketTotal,
     donation:       order.donation,
-    total:          totals.total,
+    total:          isTopUp ? changeTotals(attendees, removals, order.donation).charge : totals.total,
+    removals,
+    change:         isTopUp ? changeTotals(attendees, removals, order.donation) : null,
   }
 }
 
@@ -199,7 +212,8 @@ export async function toPaidView(order: GalaOrderRow): Promise<GalaPaidOrderView
     email:       order.email,
     wechatId:    order.wechatId,
     team:        order.team,
-    attendees:   attendees.map(a => ({ firstName: a.firstName, lastName: a.lastName, priceType: a.priceType })),
+    attendees:   attendees.map(a => ({ position: a.position, isRegistrant: a.isRegistrant, firstName: a.firstName,
+                                       lastName: a.lastName, priceType: a.priceType, price: a.price })),
     ticketTotal: order.ticketTotal ?? totals.ticketTotal,
     donation:    order.donation,
     total:       order.total ?? totals.total,
@@ -211,4 +225,20 @@ export async function countPaidGuests(paidOrders: GalaOrderRow[]): Promise<numbe
   let n = 0
   for (const o of paidOrders) n += (await getAttendees(o.orderId)).filter(a => !a.isRegistrant).length
   return n
+}
+
+/**
+ * The registration whose REGISTRANT email is `email` (for "find my
+ * registration"). Paid first, then a live draft. The column is
+ * utf8mb4_unicode_ci (case-insensitive); the input is trimmed in JS, never
+ * the column.
+ */
+export async function findRootByEmail(eventId: number, email: string): Promise<GalaOrderRow | null> {
+  const [rows] = await pool.execute<RowDataPacket[]>(
+    `SELECT ${orderColumns('o')} FROM gala_orders o
+      WHERE o.event_id = ? AND o.parent_order_id IS NULL AND o.email = ?
+        AND o.status IN ('paid','draft','checkout','waitlist')
+      ORDER BY ${ROOT_PRIORITY} LIMIT 1`,
+    [eventId, email.trim()])
+  return rows[0] ? rowToOrder(rows[0]) : null
 }

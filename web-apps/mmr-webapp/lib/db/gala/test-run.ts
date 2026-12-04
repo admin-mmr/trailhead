@@ -10,6 +10,7 @@
 
 import { pool } from '@/lib/db/connection'
 import { GalaError, type GalaEventRow } from './types'
+import { applyPaidRemovals } from './change'
 
 /** Marker stored in payment_intent_id so a simulated order is obvious in any query. */
 export const TEST_PAYMENT_MARKER = 'TEST-NO-PAYMENT'
@@ -28,7 +29,9 @@ export async function completeTestOrder(ev: GalaEventRow, orderId: string): Prom
             o.checkout_expires_at = NULL
       WHERE o.order_id = ? AND o.status = 'checkout' AND e.is_test = 1`,
     [TEST_PAYMENT_MARKER, orderId])
-  return Number((res as { affectedRows?: number }).affectedRows ?? 0) > 0
+  const done = Number((res as { affectedRows?: number }).affectedRows ?? 0) > 0
+  if (done) await applyPaidRemovals(pool, orderId)
+  return done
 }
 
 export async function saveFeedback(

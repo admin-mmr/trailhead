@@ -7,11 +7,12 @@
 // ============================================================
 
 import type { MemberCheck, CartInput } from '@/lib/gala-shared'
-import { priceFor } from '@/lib/gala-shared'
+import { changeTotals, priceFor } from '@/lib/gala-shared'
 import { pool } from '@/lib/db/connection'
 import { assertNotAlreadyRegistered, assertNoDuplicatesInCart, checkMembers, getSessionMemberProfile, type MemberClaim } from './members'
 import { addOrderToken, countPaidGuests, findRegistration, getAttendees, getOrder, newOrderId, toCartView } from './cart-read'
-import { canPayOrder, isRegistrationOpen } from './event'
+import { canCancelNow, canPayOrder, isRegistrationOpen } from './event'
+import { removalViews, resolveRemovals, saveRemovals } from './change'
 import { GalaError, type GalaAttendeeRow, type GalaCaller, type GalaEventRow } from './types'
 import type { GalaCartView } from '@/lib/gala-shared'
 
@@ -29,19 +30,30 @@ export async function saveCart(ev: GalaEventRow, caller: GalaCaller, input: Cart
     // The route reopens a checkout (expiring the Stripe session) before saving.
     throw new GalaError(409, { en: 'A payment is in progress for this registration.', zh: '此报名有一笔付款正在进行中。' }, 'in_checkout')
   }
-  // A new registration needs registration open. An existing draft may still be
-  // edited after a SOFT close if it was created before it (late check-in).
-  if (open ? !canPayOrder(ev, open) : !isRegistrationOpen(ev)) {
+  const isTopUp = reg.root?.status === 'paid'
+  const removeKeys = input.removeGuests ?? []
+  if (removeKeys.length && !isTopUp) {
+    throw new GalaError(400, { en: 'Guests can only be removed from a paid registration.', zh: '只能从已付款的报名中删除来宾。' }, 'bad_selection')
+  }
+  const removals = isTopUp ? await resolveRemovals(reg.root!.orderId, removeKeys) : []
+  // Removing only (nothing added) needs cancellations open, not registration.
+  const removalOnly = removals.length > 0 && input.guests.length === 0 && input.donation <= 0
+  if (removalOnly) {
+    if (!canCancelNow(ev)) {
+      throw new GalaError(403, { en: 'Cancellations are not available for this event right now.', zh: '本活动目前不接受取消报名。' }, 'cancel_closed')
+    }
+  } else if (open ? !canPayOrder(ev, open) : !isRegistrationOpen(ev)) {
+    // A new registration needs registration open. An existing draft may still be
+    // edited after a SOFT close if it was created before it (late check-in).
     throw new GalaError(409, { en: 'Registration is closed.', zh: '报名已截止。' }, 'closed')
   }
 
-  const isTopUp = reg.root?.status === 'paid'
   const paidGuests = isTopUp ? await countPaidGuests(reg.paidOrders) : 0
-  if (paidGuests + input.guests.length > ev.maxGuests) {
+  if (paidGuests - removals.length + input.guests.length > ev.maxGuests) {
     throw new GalaError(400, { en: `You can bring at most ${ev.maxGuests} guests in total.`, zh: `最多可带 ${ev.maxGuests} 位亲属朋友。` }, 'too_many_guests')
   }
-  if (isTopUp && input.guests.length === 0 && input.donation <= 0) {
-    throw new GalaError(400, { en: 'Add at least one guest or a contribution.', zh: '请至少添加一位亲属朋友或填写捐款金额。' }, 'empty_topup')
+  if (isTopUp && input.guests.length === 0 && input.donation <= 0 && !removals.length) {
+    throw new GalaError(400, { en: 'Add or remove at least one guest, or add a contribution.', zh: '请至少追加或删除一位来宾，或填写捐款金额。' }, 'empty_topup')
   }
 
   // ── Registrant: from the session when signed in, from the form otherwise ──
@@ -85,6 +97,24 @@ export async function saveCart(ev: GalaEventRow, caller: GalaCaller, input: Cart
   }))
   const checks: MemberCheck[] = results.map(r => r.check)
 
+  // An edit that ends in a refund: allowed only before the cancel deadline,
+  // and without a donation (that would be paid out of the refund).
+  if (isTopUp && removals.length) {
+    const plan = changeTotals(attendees, removals, input.donation)
+    if (plan.kind === 'refund' && input.donation > 0) {
+      throw new GalaError(400, {
+        en: 'This change gives you a refund, so a contribution can’t be added in the same change. Add it separately.',
+        zh: '此次修改会产生退款，无法同时捐款。请另行捐款。',
+      }, 'donation_with_refund')
+    }
+    if (plan.kind === 'refund' && !canCancelNow(ev)) {
+      throw new GalaError(403, {
+        en: 'Refunds are not available for this event right now — keep the number of guests even or add guests.',
+        zh: '本活动目前不接受退款——请保持人数不变或追加来宾。',
+      }, 'cancel_closed')
+    }
+  }
+
   // ── Write ────────────────────────────────────────────────────────────────
   let orderId = open?.orderId ?? null
   let resumeToken: string | undefined
@@ -111,6 +141,7 @@ export async function saveCart(ev: GalaEventRow, caller: GalaCaller, input: Cart
          input.team ?? null, input.donation, orderId])
       await conn.execute('DELETE FROM gala_attendees WHERE order_id = ?', [orderId])
     }
+    if (isTopUp) await saveRemovals(conn, orderId, removals.map(r => r.attendeeId))
     for (const a of attendees) {
       await conn.execute(
         `INSERT INTO gala_attendees
@@ -129,7 +160,8 @@ export async function saveCart(ev: GalaEventRow, caller: GalaCaller, input: Cart
   const saved = await getOrder(orderId)
   if (!saved) throw new Error(`gala order ${orderId} vanished after save`)
   return {
-    cart: toCartView(saved, await getAttendees(orderId), { checks, canPay: canPayOrder(ev, saved) }),
+    cart: toCartView(saved, await getAttendees(orderId), {
+      checks, canPay: removalOnly || canPayOrder(ev, saved), removals: await removalViews(orderId) }),
     resumeToken, created: !open,
   }
 }

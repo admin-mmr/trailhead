@@ -6,7 +6,7 @@ import type { AdminOrder } from '@/lib/db/gala/admin'
 import { formatNY } from '@/lib/gala-time'
 
 type T = (en: string, zh: string) => string
-type Filter = 'all' | 'paid' | 'unpaid' | 'waitlist' | 'expired'
+type Filter = 'all' | 'paid' | 'unpaid' | 'waitlist' | 'expired' | 'cancelled'
 
 /** What the admin sees for an order's state. A lapsed checkout reads as an unpaid draft. */
 function statusOf(o: AdminOrder, t: T): { label: string; cls: string } {
@@ -18,6 +18,7 @@ function statusOf(o: AdminOrder, t: T): { label: string; cls: string } {
     case 'draft':     return { label: t('Unpaid draft', '未付款草稿'), cls: 'bg-amber-50 text-amber-800' }
     case 'waitlist':  return { label: t('Waitlist', '候补'), cls: 'bg-violet-50 text-violet-700' }
     case 'expired':   return { label: t('Expired', '已过期'), cls: 'bg-gray-100 text-gray-500' }
+    case 'cancelled': return { label: t('Cancelled', '已取消'), cls: 'bg-red-50 text-red-700' }
     default:          return { label: o.status, cls: 'bg-gray-100 text-gray-600' }
   }
 }
@@ -45,7 +46,7 @@ export function OrdersTable(props: { t: T; lang: string; slug: string; orders: A
   const count = (f: Filter) => orders.filter(o => matches(o, f)).length
   const filters: [Filter, string][] = [
     ['all', t('All', '全部')], ['paid', t('Paid', '已付款')], ['unpaid', t('Unpaid', '未付款')],
-    ['waitlist', t('Waitlist', '候补')], ['expired', t('Expired', '已过期')],
+    ['waitlist', t('Waitlist', '候补')], ['expired', t('Expired', '已过期')], ['cancelled', t('Cancelled', '已取消')],
   ]
   const toggle = (id: string) => setOpen(s => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
 
@@ -106,8 +107,9 @@ export function OrdersTable(props: { t: T; lang: string; slug: string; orders: A
                       <td colSpan={6} className="p-3">
                         <ul className="space-y-1">
                           {o.attendees.map((a, i) => (
-                            <li key={i} className="flex flex-wrap gap-x-4">
-                              <span className="w-48">{a.firstName} {a.lastName}</span>
+                            <li key={i} className={`flex flex-wrap gap-x-4 ${a.cancelled ? 'opacity-60' : ''}`}>
+                              <span className={`w-48 ${a.cancelled ? 'line-through' : ''}`}>{a.firstName} {a.lastName}</span>
+                              {a.cancelled && <span className="text-red-700 font-medium">{t('cancelled', '已取消')}</span>}
                               <span className="text-lantern-ink-soft">{a.memberId ?? t('non-member', '非会员')}</span>
                               {a.email && <span className="text-lantern-ink-soft">{a.email}</span>}
                               <span className="text-lantern-ink-soft">{a.priceType === 'member' ? t('member price', '会员价') : t('non-member price', '非会员价')} ${a.price}</span>

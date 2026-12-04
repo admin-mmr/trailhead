@@ -7,6 +7,7 @@ import { useAdminGala } from './_components/useAdminGala'
 import { StatsTiles } from './_components/StatsTiles'
 import { ControlsCard, registrationState } from './_components/ControlsCard'
 import { OrdersTable } from './_components/OrdersTable'
+import { RefundsCard } from './_components/RefundsCard'
 
 // Admin view of gala registrations — real and test events side by side.
 export default function AdminGalaClient() {
@@ -63,6 +64,7 @@ export default function AdminGalaClient() {
 
             <StatsTiles t={t} stats={g.detail.stats} capacity={ev.capacity} isTest={ev.isTest} />
             <ControlsCard t={t} lang={lang} ev={ev} busy={g.busy} act={g.act} />
+            <RefundsCard t={t} lang={lang} refunds={g.detail.refunds} busy={g.busy} act={g.act} />
             <OrdersTable t={t} lang={lang} slug={ev.slug} orders={g.detail.orders} />
 
             {ev.isTest && (

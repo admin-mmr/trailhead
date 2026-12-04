@@ -1,9 +1,11 @@
 'use client'
 
-import { Plus, Trash2 } from 'lucide-react'
+import { Plus, Trash2, Undo2 } from 'lucide-react'
 import { GALA_LIMITS, type MemberCheck } from '@/lib/gala-shared'
 import type { CartForm, GuestForm } from './useGalaCart'
 import { Card, Field, inputCls } from './fields'
+
+export interface PaidGuest { key: string; firstName: string; lastName: string; priceType: 'member' | 'nonmember'; price: number }
 
 const BLANK: GuestForm = { firstName: '', lastName: '', memberId: '', email: '' }
 
@@ -28,15 +30,46 @@ export function GuestsSection(props: {
   /** live member checks, aligned with form.guests (undefined while checking) */
   checks?: (MemberCheck | undefined)[]
   isTopUp: boolean
+  /** editing a paid registration: the guests already paid for, removable in this edit */
+  paidGuests?: PaidGuest[]
+  /** new guests can be added (registration open) */
+  canAdd?: boolean
 }) {
-  const { t, form, update, maxGuests, checks, isTopUp } = props
+  const { t, form, update, maxGuests, checks, isTopUp, paidGuests = [], canAdd = true } = props
+  const removing = new Set(form.removeGuests)
+  const toggleRemove = (key: string) => update({
+    removeGuests: removing.has(key) ? form.removeGuests.filter(k => k !== key) : [...form.removeGuests, key],
+  })
   const setGuest = (i: number, patch: Partial<GuestForm>) =>
     update({ guests: form.guests.map((g, j) => (j === i ? { ...g, ...patch } : g)) })
   const remove = (i: number) => update({ guests: form.guests.filter((_, j) => j !== i) })
   const add = () => update({ guests: [...form.guests, { ...BLANK }] })
 
   return (
-    <Card title={isTopUp ? t('Add guests', '追加亲属朋友') : t('Family & friends', '亲属朋友')}>
+    <Card title={isTopUp ? t('Change guests', '修改来宾') : t('Family & friends', '亲属朋友')}>
+      {isTopUp && paidGuests.length > 0 && (
+        <div className="mb-5">
+          <h3 className="text-sm font-semibold text-lantern-ink mb-2">{t('Already registered', '已报名的来宾')}</h3>
+          <ul className="space-y-2">
+            {paidGuests.map(p => {
+              const gone = removing.has(p.key)
+              return (
+                <li key={p.key} className={`flex items-center justify-between rounded-xl border px-3 py-2 text-sm
+                    ${gone ? 'border-red-200 bg-red-50' : 'border-lantern-line'}`}>
+                  <span className={gone ? 'line-through text-lantern-ink-soft' : ''}>
+                    {p.firstName} {p.lastName} · {p.priceType === 'member' ? t('member', '会员') : t('non-member', '非会员')} ${p.price}
+                  </span>
+                  <button type="button" onClick={() => toggleRemove(p.key)}
+                    className={`inline-flex items-center gap-1 text-xs font-medium ${gone ? 'text-lantern-ink' : 'text-red-700'}`}>
+                    {gone ? <><Undo2 className="h-3.5 w-3.5" />{t('Keep', '保留')}</> : <><Trash2 className="h-3.5 w-3.5" />{t('Remove', '删除')}</>}
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      )}
+      {isTopUp && <h3 className="text-sm font-semibold text-lantern-ink mb-2">{t('Add guests', '追加来宾')}</h3>}
       <p className="text-sm text-lantern-ink-soft mb-4">
         {t(`Club members pay the member price when their member ID matches their last name. Add an email and we’ll send that guest their own confirmation (members without one get it at the address on file). Up to ${maxGuests} more.`,
            `会员需填写会员号（与姓氏核对）方可享会员价。填写邮箱的来宾会收到自己的报名确认（会员未填则发到会员档案邮箱）。最多还可添加 ${maxGuests} 位。`)}
@@ -48,7 +81,6 @@ export function GuestsSection(props: {
             <div className="flex items-center justify-between mb-3">
               <span className="text-sm font-semibold text-lantern-ink">{t('Guest', '来宾')} {i + 1}</span>
               <div className="flex items-center gap-2">
-                <CheckBadge check={checks?.[i]} t={t} />
                 <button type="button" onClick={() => remove(i)} aria-label={t('Remove guest', '删除来宾')}
                   className="p-1.5 rounded-lg text-lantern-ink-soft hover:bg-red-50 hover:text-red-600">
                   <Trash2 className="h-4 w-4" />
@@ -67,6 +99,7 @@ export function GuestsSection(props: {
               <Field label={t('Member ID (if member)', '会员号（会员填写）')}>
                 <input className={inputCls} value={g.memberId} maxLength={GALA_LIMITS.memberIdMax} placeholder="A0123"
                   onChange={e => setGuest(i, { memberId: e.target.value })} />
+                {g.memberId.trim() && checks?.[i] && <div className="mt-1.5"><CheckBadge check={checks[i]} t={t} /></div>}
               </Field>
               <Field label={t('Email (optional)', '邮箱（选填）')}>
                 <input className={inputCls} type="email" inputMode="email" autoComplete="off" value={g.email}
@@ -78,7 +111,10 @@ export function GuestsSection(props: {
         ))}
       </div>
 
-      <button type="button" onClick={add} disabled={form.guests.length >= maxGuests}
+      {!canAdd && (
+        <p className="mt-3 text-xs text-lantern-ink-soft">{t('Registration is closed, so new guests can’t be added.', '报名已截止，无法再追加来宾。')}</p>
+      )}
+      <button type="button" onClick={add} disabled={!canAdd || form.guests.length >= maxGuests}
         className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border-2 border-dashed border-lantern-line
                    text-sm font-medium text-lantern-ink-soft hover:border-brand-crimson hover:text-brand-crimson
                    disabled:opacity-40 disabled:cursor-not-allowed">

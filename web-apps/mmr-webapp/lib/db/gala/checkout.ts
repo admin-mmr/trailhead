@@ -9,10 +9,11 @@
 
 import type { RowDataPacket } from 'mysql2/promise'
 import { pool } from '@/lib/db/connection'
-import { cartTotals, priceFor } from '@/lib/gala-shared'
+import { cartTotals, changeTotals, priceFor } from '@/lib/gala-shared'
 import { canPayOrder, countSeatsTaken, lockGalaEvent } from './event'
 import { assertNoDuplicatesInCart, assertNotAlreadyRegistered } from './members'
 import { findRegistration, getAttendees, getOrder } from './cart-read'
+import { getRemovals } from './change'
 import { GalaError, type GalaAttendeeRow, type GalaCaller, type GalaEventRow, type GalaOrderRow } from './types'
 
 /** Minutes a checkout holds its seats. Stripe's minimum session lifetime is 30. */
@@ -21,10 +22,14 @@ export const CHECKOUT_HOLD_MINUTES = 31
 export interface FrozenCheckout {
   order:     GalaOrderRow
   attendees: GalaAttendeeRow[]
+  /** editing a paid registration: removed guests' value that pays part of this order */
+  credit:    number
+  /** guests this edit removes once paid */
+  removedCount: number
 }
 
 /** Re-price stored attendees against members' CURRENT status (a membership may have lapsed since saving). */
-async function repriceAttendees(ev: GalaEventRow, attendees: GalaAttendeeRow[]): Promise<GalaAttendeeRow[]> {
+export async function repriceAttendees(ev: GalaEventRow, attendees: GalaAttendeeRow[]): Promise<GalaAttendeeRow[]> {
   const ids = attendees.map(a => a.memberId).filter(Boolean) as string[]
   const active = new Set<string>()
   if (ids.length) {
@@ -66,7 +71,16 @@ export async function beginCheckout(ev: GalaEventRow, caller: GalaCaller): Promi
 
   if (!ev.isTest) assertNoDuplicatesInCart(attendees)
 
-  const totals = cartTotals(attendees, openCart.donation)
+  // An edit of a paid registration pays only the difference (no fee). An edit
+  // that is even or ends in a refund is settled by settleChange() instead.
+  const removed = openCart.parentOrderId != null ? await getRemovals(openCart.orderId) : []
+  const change = changeTotals(attendees, removed, openCart.donation)
+  if (removed.length && change.kind !== 'pay') {
+    throw new GalaError(409, { en: 'This change needs no payment — confirm it instead.', zh: '此修改无需付款，请直接确认。' }, 'no_payment_needed')
+  }
+  const totals = removed.length
+    ? { ticketTotal: change.addTotal, total: change.charge }
+    : cartTotals(attendees, openCart.donation)
   const conn = await pool.getConnection()
   try {
     await conn.beginTransaction()
@@ -82,7 +96,9 @@ export async function beginCheckout(ev: GalaEventRow, caller: GalaCaller): Promi
       }
     }
     const taken = await countSeatsTaken(conn, ev.id, openCart.orderId)
-    if (taken + attendees.length > ev.capacity) {
+    // Removed guests still hold their seats until this payment books, so an
+    // even swap in a full event still fits.
+    if (taken - removed.length + attendees.length > ev.capacity) {
       await conn.rollback()
       const left = Math.max(0, ev.capacity - taken)
       throw new GalaError(409, { en: `Only ${left} seat(s) left.`, zh: `名额不足，仅剩 ${left} 个。` }, 'full')
@@ -94,10 +110,10 @@ export async function beginCheckout(ev: GalaEventRow, caller: GalaCaller): Promi
     }
     await conn.execute(
       `UPDATE gala_orders
-          SET status = 'checkout', ticket_total = ?, total = ?, stripe_session_id = NULL,
+          SET status = 'checkout', ticket_total = ?, credit_amount = ?, total = ?, stripe_session_id = NULL,
               checkout_expires_at = UTC_TIMESTAMP() + INTERVAL ${CHECKOUT_HOLD_MINUTES} MINUTE
         WHERE order_id = ?`,
-      [totals.ticketTotal, totals.total, openCart.orderId])
+      [totals.ticketTotal, removed.length ? change.creditUsed : 0, totals.total, openCart.orderId])
     await conn.commit()
   } catch (err) {
     if (!(err instanceof GalaError)) await conn.rollback()
@@ -107,7 +123,7 @@ export async function beginCheckout(ev: GalaEventRow, caller: GalaCaller): Promi
   }
 
   const order = await getOrder(openCart.orderId)
-  return { order: order!, attendees }
+  return { order: order!, attendees, credit: removed.length ? change.creditUsed : 0, removedCount: removed.length }
 }
 
 /** Record the Stripe session that now carries this hold. */

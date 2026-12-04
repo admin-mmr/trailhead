@@ -21,6 +21,7 @@ export const EVENT_COLUMNS = `
   TIME_FORMAT(start_time, '%H:%i') AS start_time, TIME_FORMAT(end_time, '%H:%i') AS end_time,
   venue_name, venue_address, highlights_url,
   DATE_FORMAT(registration_closes_at, '%Y-%m-%dT%H:%i:%sZ') AS registration_closes_at,
+  DATE_FORMAT(cancel_deadline, '%Y-%m-%dT%H:%i:%sZ')        AS cancel_deadline,
   capacity, member_price, nonmember_price, max_guests, status, is_test`
 
 export function rowToEvent(r: RowDataPacket): GalaEventRow {
@@ -43,6 +44,7 @@ export function rowToEvent(r: RowDataPacket): GalaEventRow {
     maxGuests:            Number(r.max_guests),
     status:               r.status,
     isTest:               Number(r.is_test) === 1,
+    cancelDeadline:       r.cancel_deadline ?? null,
   }
 }
 
@@ -79,6 +81,7 @@ export async function countSeatsTaken(
        JOIN gala_orders o ON o.order_id = a.order_id
       WHERE o.event_id = ?
         AND o.order_id <> ?
+        AND a.cancelled_at IS NULL
         AND (o.status = 'paid'
              OR (o.status = 'checkout' AND o.checkout_expires_at > UTC_TIMESTAMP()))`,
     [eventId, excludeOrderId ?? '']
@@ -109,6 +112,16 @@ export function canPayOrder(
   return Date.parse(order.createdAt) < Date.parse(ev.closesAt) && todayNY(now) <= ev.eventDate
 }
 
+/**
+ * May a PAID registration be cancelled (or guests removed) right now? Only
+ * when an admin has set a cancel deadline, before it, and never after the
+ * event day.
+ */
+export function canCancelNow(ev: GalaEventRow, now: Date = new Date()): boolean {
+  if (!ev.cancelDeadline || ev.status === 'draft') return false
+  return now.getTime() < Date.parse(ev.cancelDeadline) && todayNY(now) <= ev.eventDate
+}
+
 /** Carts can be edited until the event itself (drafts are kept until then). */
 export function isCartEditable(ev: GalaEventRow, today: string = todayNY()): boolean {
   return ev.status !== 'draft' && today <= ev.eventDate
@@ -134,6 +147,8 @@ export function toPublicEvent(ev: GalaEventRow, seatsTaken: number): GalaEventPu
     registrationOpen:     isRegistrationOpen(ev),
     hardClosed:           ev.status === 'closed',
     isTest:               ev.isTest,
+    cancelDeadline:       ev.cancelDeadline,
+    canCancel:            canCancelNow(ev),
   }
 }
 

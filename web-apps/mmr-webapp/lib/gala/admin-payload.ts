@@ -5,7 +5,7 @@
 // ============================================================
 
 import {
-  getGalaEventForAdmin, getGalaStats, listGalaFeedback, listGalaOrders, toPublicEvent,
+  getGalaEventForAdmin, getGalaStats, listGalaFeedback, listGalaOrders, listRefunds, toPublicEvent,
 } from '@/lib/db/gala'
 
 export async function adminEventPayload(slug: string) {
@@ -15,6 +15,7 @@ export async function adminEventPayload(slug: string) {
     event: { ...toPublicEvent(ev, stats.seatsTaken), status: ev.status },
     stats,
     orders:   await listGalaOrders(ev),
+    refunds:  await listRefunds(ev.id),
     feedback: ev.isTest ? await listGalaFeedback(ev) : [],
   }
 }

@@ -16,18 +16,20 @@ import { toCents } from '@/lib/gala-shared'
 
 function lineItems(ev: GalaEventRow, f: FrozenCheckout): Stripe.Checkout.SessionCreateParams.LineItem[] {
   const items: Stripe.Checkout.SessionCreateParams.LineItem[] = []
-  const members = f.attendees.filter(a => a.priceType === 'member')
-  const others  = f.attendees.filter(a => a.priceType === 'nonmember')
-  const label   = ev.titleZh ? `${ev.titleEn} · ${ev.titleZh}` : ev.titleEn
-  if (members.length) {
-    items.push({ quantity: members.length, price_data: {
-      currency: 'usd', unit_amount: toCents(ev.memberPrice),
-      product_data: { name: `${label} — member ticket 会员票` } } })
-  }
-  if (others.length) {
-    items.push({ quantity: others.length, price_data: {
-      currency: 'usd', unit_amount: toCents(ev.nonmemberPrice),
-      product_data: { name: `${label} — non-member ticket 非会员票` } } })
+  const label = ev.titleZh ? `${ev.titleEn} · ${ev.titleZh}` : ev.titleEn
+  const line = (quantity: number, cents: number, name: string) =>
+    items.push({ quantity, price_data: { currency: 'usd', unit_amount: cents, product_data: { name: `${label} — ${name}` } } })
+
+  if (f.removedCount > 0) {
+    // An edit that also removes guests pays only the ticket DIFFERENCE, as one
+    // line (Stripe has no negative line items).
+    const diff = toCents(f.order.total ?? 0) - toCents(f.order.donation)
+    if (diff > 0) line(1, diff, `change: +${f.attendees.length} / −${f.removedCount} guests 修改来宾（差额）`)
+  } else {
+    const members = f.attendees.filter(a => a.priceType === 'member').length
+    const others  = f.attendees.filter(a => a.priceType === 'nonmember').length
+    if (members) line(members, toCents(ev.memberPrice), 'member ticket 会员票')
+    if (others)  line(others, toCents(ev.nonmemberPrice), 'non-member ticket 非会员票')
   }
   if (f.order.donation > 0) {
     items.push({ quantity: 1, price_data: {

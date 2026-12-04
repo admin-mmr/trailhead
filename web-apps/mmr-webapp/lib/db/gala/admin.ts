@@ -28,6 +28,11 @@ export interface GalaStats {
   paidNonmembers:  number
   ticketRevenue:   number
   donations:       number
+  /** ticket money given back (incl. refunds still being sent), and the $5 fees kept */
+  refunded:        number
+  refundFees:      number
+  /** refunds Stripe refused — retry from the refunds list */
+  refundsFailed:   number
   /** unpaid, by status — orders and people */
   pending:         Record<'draft' | 'checkout' | 'waitlist' | 'expired', { orders: number; people: number }>
 }
@@ -36,15 +41,18 @@ export async function getGalaStats(ev: GalaEventRow): Promise<GalaStats> {
   const [rows] = await pool.execute<RowDataPacket[]>(
     `SELECT o.status,
             COUNT(DISTINCT o.order_id)                       AS orders,
-            COUNT(a.id)                                      AS people,
-            SUM(a.price_type = 'member')                     AS members,
-            SUM(a.price_type = 'nonmember')                  AS nonmembers
+            SUM(a.id IS NOT NULL AND a.cancelled_at IS NULL) AS people,
+            SUM(a.price_type = 'member' AND a.cancelled_at IS NULL)    AS members,
+            SUM(a.price_type = 'nonmember' AND a.cancelled_at IS NULL) AS nonmembers
        FROM gala_orders o LEFT JOIN gala_attendees a ON a.order_id = o.order_id
       WHERE o.event_id = ?
       GROUP BY o.status`, [ev.id])
   const [money] = await pool.execute<RowDataPacket[]>(
-    `SELECT COALESCE(SUM(ticket_total), 0) AS tickets, COALESCE(SUM(donation_amount), 0) AS donations
-       FROM gala_orders WHERE event_id = ? AND status = 'paid'`, [ev.id])
+    `SELECT COALESCE(SUM(ticket_total - credit_amount), 0) AS tickets, COALESCE(SUM(donation_amount), 0) AS donations
+       FROM gala_orders WHERE event_id = ? AND status IN ('paid','cancelled') AND paid_at IS NOT NULL`, [ev.id])
+  const [refunds] = await pool.execute<RowDataPacket[]>(
+    `SELECT COALESCE(SUM(amount), 0) AS refunded, COALESCE(SUM(fee), 0) AS fees, SUM(status = 'failed') AS failed
+       FROM gala_refunds WHERE event_id = ?`, [ev.id])
 
   const by = new Map(rows.map(r => [String(r.status), r]))
   const n = (s: string, k: string) => Number(by.get(s)?.[k] ?? 0)
@@ -57,6 +65,9 @@ export async function getGalaStats(ev: GalaEventRow): Promise<GalaStats> {
     paidNonmembers: n('paid', 'nonmembers'),
     ticketRevenue:  Number(money[0]?.tickets ?? 0),
     donations:      Number(money[0]?.donations ?? 0),
+    refunded:       Number(refunds[0]?.refunded ?? 0),
+    refundFees:     Number(refunds[0]?.fees ?? 0),
+    refundsFailed:  Number(refunds[0]?.failed ?? 0),
     pending:        { draft: pend('draft'), checkout: pend('checkout'), waitlist: pend('waitlist'), expired: pend('expired') },
   }
 }
@@ -79,7 +90,7 @@ export interface AdminOrder {
   createdAt:     string
   paidAt:        string | null
   remindedAt:    string | null
-  attendees:     { firstName: string; lastName: string; email: string | null; memberId: string | null; priceType: PriceType; price: number }[]
+  attendees:     { firstName: string; lastName: string; email: string | null; memberId: string | null; priceType: PriceType; price: number; cancelled: boolean }[]
 }
 
 export async function listGalaOrders(ev: GalaEventRow): Promise<AdminOrder[]> {
@@ -89,7 +100,8 @@ export async function listGalaOrders(ev: GalaEventRow): Promise<AdminOrder[]> {
             (o.status = 'checkout' AND (o.checkout_expires_at IS NULL OR o.checkout_expires_at <= UTC_TIMESTAMP())) AS hold_lapsed
        FROM gala_orders o WHERE o.event_id = ? ORDER BY o.created_at DESC`, [ev.id])
   const [people] = await pool.execute<RowDataPacket[]>(
-    `SELECT a.order_id, a.first_name, a.last_name, a.email, a.member_id, a.price_type, a.price
+    `SELECT a.order_id, a.first_name, a.last_name, a.email, a.member_id, a.price_type, a.price,
+            a.cancelled_at IS NOT NULL AS cancelled
        FROM gala_attendees a JOIN gala_orders o ON o.order_id = a.order_id
       WHERE o.event_id = ? ORDER BY a.order_id, a.position`, [ev.id])
 
@@ -97,7 +109,7 @@ export async function listGalaOrders(ev: GalaEventRow): Promise<AdminOrder[]> {
   for (const p of people) {
     const list = byOrder.get(p.order_id) ?? []
     list.push({ firstName: p.first_name, lastName: p.last_name, email: p.email ?? null, memberId: p.member_id ?? null,
-                priceType: p.price_type, price: Number(p.price) })
+                priceType: p.price_type, price: Number(p.price), cancelled: Number(p.cancelled) === 1 })
     byOrder.set(p.order_id, list)
   }
   return orders.map(r => {
@@ -129,7 +141,7 @@ export async function listGalaFeedback(ev: GalaEventRow) {
  */
 export async function updateGalaSettings(
   ev: GalaEventRow,
-  patch: { closesAt?: string; capacity?: number; status?: 'open' | 'draft' }
+  patch: { closesAt?: string; capacity?: number; status?: 'open' | 'draft'; cancelDeadline?: string | null }
 ): Promise<void> {
   if (patch.capacity !== undefined) {
     const taken = await countSeatsTaken(pool, ev.id)
@@ -141,10 +153,14 @@ export async function updateGalaSettings(
     }
   }
   const sets: string[] = []
-  const vals: (string | number)[] = []
+  const vals: (string | number | null)[] = []
   if (patch.closesAt !== undefined) { sets.push('registration_closes_at = ?'); vals.push(isoToMysqlUtc(patch.closesAt)) }
   if (patch.capacity !== undefined) { sets.push('capacity = ?'); vals.push(patch.capacity) }
   if (patch.status !== undefined)   { sets.push('status = ?'); vals.push(patch.status) }
+  if (patch.cancelDeadline !== undefined) {
+    sets.push('cancel_deadline = ?')
+    vals.push(patch.cancelDeadline === null ? null : isoToMysqlUtc(patch.cancelDeadline))
+  }
   if (!sets.length) return
   await pool.execute(`UPDATE gala_events SET ${sets.join(', ')} WHERE id = ?`, [...vals, ev.id])
 }
@@ -206,7 +222,7 @@ export async function paidAttendeeRows(ev: GalaEventRow) {
             o.first_name AS reg_first, o.last_name AS reg_last, o.email, o.wechat_id, o.team,
             DATE_FORMAT(o.paid_at, '%Y-%m-%dT%H:%i:%sZ') AS paid_at
        FROM gala_attendees a JOIN gala_orders o ON o.order_id = a.order_id
-      WHERE o.event_id = ? AND o.status = 'paid'
+      WHERE o.event_id = ? AND o.status = 'paid' AND a.cancelled_at IS NULL
       ORDER BY a.last_name, a.first_name`, [ev.id])
   return rows
 }

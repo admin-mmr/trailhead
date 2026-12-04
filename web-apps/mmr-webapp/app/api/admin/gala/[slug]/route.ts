@@ -1,6 +1,8 @@
 // /api/admin/gala/[slug] — admin only
 //   GET   event settings + stats + every order (all statuses) + feedback
-//   PATCH { closesAt?: ISO, capacity?: int, status?: 'open' | 'draft' }
+//   PATCH { closesAt?: ISO, capacity?: int, status?: 'open' | 'draft', cancelDeadline?: ISO | null }
+//         cancelDeadline: until when paid registrants may cancel / remove guests
+//         (refund minus $5); null turns cancellations off.
 //         closesAt moves the SOFT close (extend or bring forward); status
 //         'open' reopens after a hard close, 'draft' hides the event page.
 //         Hard close is POST …/close { mode: 'hard' } (it must reach Stripe).
@@ -24,6 +26,7 @@ const Patch = z.object({
   closesAt: z.string().datetime().optional(),
   capacity: z.number().int().min(1).max(5000).optional(),
   status:   z.enum(['open', 'draft']).optional(),
+  cancelDeadline: z.string().datetime().nullable().optional(),
 })
 
 export const PATCH = withGala(async (req: Request, { params }: Ctx) => {
