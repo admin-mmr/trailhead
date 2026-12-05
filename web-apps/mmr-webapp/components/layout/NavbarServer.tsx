@@ -1,5 +1,6 @@
 import { getSession } from '@/lib/auth/session'
 import Navbar from './Navbar'
+import { getOpenRegistrationsCached } from '@/lib/db/gala/listing'
 
 /**
  * Server component that fetches the session,
@@ -7,5 +8,7 @@ import Navbar from './Navbar'
  */
 export default async function NavbarServer() {
   const session = await getSession()
-  return <Navbar session={session} />
+  // "Gala 2027" pill while an event is open; a DB hiccup just hides it.
+  const featured = (await getOpenRegistrationsCached().catch(() => []))[0] ?? null
+  return <Navbar session={session} featured={featured} />
 }

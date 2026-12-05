@@ -4,12 +4,14 @@ import { useState } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { Menu, X, Heart } from 'lucide-react'
+import { Menu, X, Heart, Ticket } from 'lucide-react'
 import { useLang } from '@/lib/i18n/context'
 import NavLabel from './NavLabel'
 import { clsx } from 'clsx'
 import type { SessionUser } from '@/types'
 import { LogoutButton } from '@/components/auth/LogoutButton'
+import type { OpenRegistration } from '@/lib/db/gala/listing'
+import { shortEventLabel } from '@/lib/event-label'
 
 const NAV_LINKS = [
   { href: '/',              keyEn: 'nav.home' as const },
@@ -55,8 +57,11 @@ function StatusBadge({ status, lang }: { status: string; lang: string }) {
 
 export default function Navbar({
   session,
+  featured = null,
 }: {
   session?: SessionUser | null
+  /** an event open for registration → gold pill in the bar */
+  featured?: OpenRegistration | null
 }) {
   const { lang, setLang, T } = useLang()
   const pathname = usePathname()
@@ -67,6 +72,17 @@ export default function Navbar({
   const isLoggedIn = !!session && !isGoodbye
   const isActive = session?.status === 'active'
   const isExpiredOrPending = session?.status === 'expired' || session?.status === 'pending'
+  // Login brings people back to the page they were on (e.g. the gala form).
+  const loginHref = pathname && pathname !== '/' && !pathname.startsWith('/login') && !pathname.startsWith('/auth')
+    ? `/login?from=${encodeURIComponent(pathname)}` : '/login'
+  const featuredHref = featured ? `/gala/${featured.slug}` : null
+  const featuredPill = featured && featuredHref && pathname !== featuredHref ? (
+    <Link href={featuredHref} onClick={() => setOpen(false)}
+      className="flex items-center gap-1.5 rounded-full bg-brand-gold/15 border border-brand-gold/60 px-3 py-1 text-sm font-semibold text-brand-gold hover:bg-brand-gold hover:text-white transition-colors whitespace-nowrap">
+      <Ticket className="h-3.5 w-3.5 flex-shrink-0" />
+      {shortEventLabel(featured, lang === 'zh')}
+    </Link>
+  ) : null
 
   return (
     <header className="sticky top-0 z-50 shadow-md"
@@ -138,6 +154,7 @@ export default function Navbar({
         <div className="flex items-center gap-4">
           {/* ── Desktop links (hidden on mobile) ────────────────────────────── */}
           <div className="hidden md:flex items-center gap-6">
+            {featuredPill}
             {NAV_LINKS
               .filter(({ href }) => {
                 if (isLoggedIn && isActive && href === '/join') return false
@@ -174,7 +191,7 @@ export default function Navbar({
             {/* Login button (desktop, not logged in) */}
             {!isLoggedIn && (
               <Link
-                href="/login"
+                href={loginHref}
                 className="bg-brand-gold text-white text-sm font-semibold px-4 py-2 rounded-full
                            hover:bg-brand-gold-light transition-colors shadow-sm"
               >
@@ -192,6 +209,9 @@ export default function Navbar({
               {lang === 'en' ? '中文' : 'EN'}
             </button>
           </div>
+
+          {/* Mobile: the event pill stays visible outside the hamburger */}
+          <div className="md:hidden">{featuredPill}</div>
 
           {/* ── Profile avatar — always visible (desktop + mobile) ──────────── */}
           {isLoggedIn && session ? (
@@ -214,7 +234,7 @@ export default function Navbar({
           ) : (
             /* Mobile-only login button */
             <Link
-              href="/login"
+              href={loginHref}
               className="md:hidden bg-brand-gold text-white text-sm font-semibold px-4 py-1.5 rounded-full
                          hover:bg-brand-gold-light transition-colors shadow-sm"
             >
@@ -258,7 +278,7 @@ export default function Navbar({
             </LogoutButton>
           ) : (
             <Link
-              href="/login"
+              href={loginHref}
               onClick={() => setOpen(false)}
               className="text-sm font-semibold text-brand-gold"
             >

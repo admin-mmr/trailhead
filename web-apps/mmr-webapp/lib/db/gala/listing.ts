@@ -4,6 +4,7 @@
 // ============================================================
 
 import type { RowDataPacket } from 'mysql2/promise'
+import { unstable_cache } from 'next/cache'
 import { pool } from '@/lib/db/connection'
 
 /** A registrable club event, as linked from the home page and portal. Client-safe shape. */
@@ -40,3 +41,13 @@ export async function getOpenRegistrations(): Promise<OpenRegistration[]> {
     closesAt:  String(r.closes_at),
   }))
 }
+
+/** Cache tag — admin show/hide/close calls revalidateTag() so the navbar updates at once. */
+export const OPEN_REGISTRATIONS_TAG = 'open-registrations'
+
+/**
+ * Same list, cached for 5 minutes. The navbar renders on EVERY page; without
+ * this each page view would cost a DB round-trip to Sweden.
+ */
+export const getOpenRegistrationsCached = unstable_cache(
+  () => getOpenRegistrations(), ['open-registrations'], { revalidate: 300, tags: [OPEN_REGISTRATIONS_TAG] })
