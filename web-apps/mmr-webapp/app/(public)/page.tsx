@@ -1,5 +1,7 @@
 import { getHomeEvents, getLatestKnownEventDate, getClubStats } from '@/lib/db/events-public'
 import { getMembershipPrice } from '@/lib/db/config'
+import { getOpenRegistrations } from '@/lib/db/gala/listing'
+import { HomeEventRegistrations } from '@/components/events/EventRegistrations'
 import HomeHero from './_components/HomeHero'
 import HomeStats from './_components/HomeStats'
 import HomeEvents from './_components/HomeEvents'
@@ -21,16 +23,18 @@ export const revalidate = 3600
  * this is the front door, and it must render even when MySQL is unreachable.
  */
 export default async function HomePage() {
-  const [events, latestKnownDate, stats, pricing] = await Promise.all([
+  const [events, latestKnownDate, stats, pricing, registrations] = await Promise.all([
     getHomeEvents(5).catch(() => []),
     getLatestKnownEventDate().catch(() => null),
     getClubStats().catch(() => null),
     loadPricing(),
+    getOpenRegistrations().catch(() => []),
   ])
 
   return (
     <>
       <HomeHero activeMembers={stats?.activeMembers ?? null} />
+      <HomeEventRegistrations events={registrations} />
       <HomeStats
         activeMembers={stats?.activeMembers ?? null}
         racesThisYear={stats?.racesThisYear ?? null}

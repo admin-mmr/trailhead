@@ -31,7 +31,7 @@ export function RegistrantSection(props: {
         <p className="text-sm text-lantern-ink-soft mb-4">
           {t('Members: sign in, or enter your member ID below, to get the member price.',
              '会员请先登录，或在下方填写会员号，即可享受会员价。')}{' '}
-          <a href="/login" className="text-brand-crimson underline">{t('Sign in', '登录')}</a>
+          <a href={`/login?from=${encodeURIComponent(typeof window === 'undefined' ? '/' : window.location.pathname)}`} className="text-brand-crimson underline">{t('Sign in', '登录')}</a>
         </p>
       )}
 

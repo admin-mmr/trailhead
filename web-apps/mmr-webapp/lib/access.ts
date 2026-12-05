@@ -27,6 +27,7 @@ export const ACCESS_CONFIG: AccessRule[] = [
 
   // ── Active membership required ─────────────────────────────────────────────
   { prefix: '/portal/profile',     tier: 'member', note: 'Profile — any logged-in member (including expired)' },
+  { prefix: '/portal/registrations', tier: 'member', note: 'My registrations & payments — a lapsed member can still see what they paid' },
   { prefix: '/portal',             tier: 'active', note: 'Member portal — active membership required' },
   { prefix: '/api/photos',         tier: 'active', note: 'Photo service — active members only' },
   { prefix: '/api/bibs',           tier: 'active', note: 'Bib management — active members only' },
