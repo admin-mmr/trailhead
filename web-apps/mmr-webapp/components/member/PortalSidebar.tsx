@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
-  LayoutDashboard, Trophy, User, Image, CalendarDays, Camera, ExternalLink, Medal, Dumbbell
+  LayoutDashboard, Trophy, User, Image, CalendarDays, Camera, ExternalLink, Medal, Dumbbell, Receipt
 } from 'lucide-react'
 import { useLang } from '@/lib/i18n/context'
 import type { SessionUser } from '@/types'
@@ -12,6 +12,7 @@ import { clsx } from 'clsx'
 const NAV = [
   { href: '/portal',          icon: LayoutDashboard, en: 'Dashboard',    zh: '概览', disabled: false },
   { href: '/portal/events',   icon: CalendarDays,    en: 'Race Calendar', zh: '赛事日历', disabled: false },
+  { href: '/portal/registrations', icon: Receipt,    en: 'Registrations & Payments', zh: '报名与付款', disabled: false },
   { href: '/portal/marathons', icon: Medal,          en: 'Boston Qualifiers', zh: '波士顿资格', disabled: false },
   { href: '/portal/nyrr',     icon: Trophy,          en: 'NYRR Results', zh: '比赛成绩', disabled: false },
   // Public page — linked from the portal so members don't have to leave for the top menu.

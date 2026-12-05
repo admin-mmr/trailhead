@@ -6,6 +6,7 @@
 //         closesAt moves the SOFT close (extend or bring forward); status
 //         'open' reopens after a hard close, 'draft' hides the event page.
 //         Hard close is POST …/close { mode: 'hard' } (it must reach Stripe).
+import { revalidatePath } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requireAdmin } from '@/lib/auth/admin'
@@ -37,5 +38,7 @@ export const PATCH = withGala(async (req: Request, { params }: Ctx) => {
   }
   const ev = await getGalaEventForAdmin(params.slug)
   await updateGalaSettings(ev, parsed.data)
+  // The home page caches for an hour; show/hide the "Event registration" link now.
+  if (parsed.data.status || parsed.data.closesAt) revalidatePath('/')
   return NextResponse.json({ ok: true, ...(await adminEventPayload(params.slug)) })
 })

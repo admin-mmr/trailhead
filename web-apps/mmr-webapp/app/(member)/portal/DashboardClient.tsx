@@ -7,6 +7,10 @@ import { useLang } from '@/lib/i18n/context'
 import { formatLocaleDate, daysUntilExpiryNY } from '@/lib/date'
 import type { Member } from '@/types'
 import RenewEarlyCard from './_components/RenewEarlyCard'
+import { PortalEventRegistrations } from '@/components/events/EventRegistrations'
+import type { OpenRegistration } from '@/lib/db/gala/listing'
+import type { MyPayment } from '@/lib/db/my-history'
+import RecentPayments from './_components/RecentPayments'
 
 interface PendingEvent {
   event_id: string
@@ -19,12 +23,14 @@ interface PendingEvent {
 
 interface Props {
   member: Member | null
-  payments: any[]
+  payments: MyPayment[]
   /** External race-photo gallery (config-driven, already scheme-validated). */
   galleryUrl?: string | null
+  registrations?: OpenRegistration[]
+  registeredSlugs?: string[]
 }
 
-export default function DashboardClient({ member, payments, galleryUrl }: Props) {
+export default function DashboardClient({ member, payments, galleryUrl, registrations = [], registeredSlugs = [] }: Props) {
   const { lang } = useLang()
   const [pendingEvents, setPendingEvents] = useState<PendingEvent[]>([])
   const [loadingPending, setLoadingPending] = useState(false)
@@ -190,6 +196,8 @@ export default function DashboardClient({ member, payments, galleryUrl }: Props)
 
       {/* Quick links */}
       <div className="grid sm:grid-cols-2 gap-4">
+        <PortalEventRegistrations events={registrations} registered={registeredSlugs} />
+
         <Link href="/portal/events" className="card p-5 flex items-center gap-4 hover:border-brand-orange/30 border-2 border-transparent transition-colors">
           <div className="w-12 h-12 bg-brand-navy/10 rounded-xl flex items-center justify-center">
             <CalendarDays className="h-6 w-6 text-brand-navy" />
@@ -260,34 +268,8 @@ export default function DashboardClient({ member, payments, galleryUrl }: Props)
         </Link>
       </div>
 
-      {/* Payment history */}
-      {payments.length > 0 && (
-        <div className="card p-6">
-          <h3 className="font-bold text-gray-900 mb-4">
-            {lang === 'zh' ? '付款记录' : 'Payment History'}
-          </h3>
-          <div className="space-y-3">
-            {payments.slice(0, 3).map((p: any, i: number) => (
-              <div key={i} className="flex items-center justify-between py-2 border-b border-gray-100 last:border-0">
-                <div>
-                  <p className="text-sm font-medium text-gray-900">
-                    {p.membership_type === 'individual'
-                      ? (lang === 'zh' ? '个人会员' : 'Individual Membership')
-                      : (lang === 'zh' ? '家庭会员' : 'Family Membership')}
-                  </p>
-                  <p className="text-xs text-gray-400">
-                    {formatLocaleDate(p.paid_at, lang === 'zh' ? 'zh-CN' : 'en-US')}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="font-semibold text-gray-900">${p.amount}</p>
-                  <span className="badge-active">{lang === 'zh' ? '已支付' : 'Paid'}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
+      {/* Latest payments — full list on /portal/registrations */}
+      <RecentPayments payments={payments} lang={lang} />
     </div>
   )
 }

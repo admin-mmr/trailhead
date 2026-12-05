@@ -45,6 +45,7 @@ describe('getRequiredTier — member routes (any login required)', () => {
     '/api/payments',
     '/api/payments/proof',
     '/portal/profile',
+    '/portal/registrations',
   ])('"%s" requires member access', (path) => {
     expectTier(path, 'member')
   })

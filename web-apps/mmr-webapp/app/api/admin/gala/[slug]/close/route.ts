@@ -7,6 +7,7 @@
 //       Close completely. Open Stripe payment pages are cancelled and every
 //       unpaid order becomes 'expired' — none can be paid any more.
 // Returns what happened plus the refreshed admin payload.
+import { revalidatePath } from 'next/cache'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { requireAdmin } from '@/lib/auth/admin'
@@ -29,10 +30,12 @@ export const POST = withGala(async (req: Request, { params }: { params: { slug: 
 
   if (parsed.data.mode === 'hard') {
     const hard = await hardCloseRegistration(ev)
+    revalidatePath('/') // drop the home page's "Event registration" link now
     return NextResponse.json({ ok: true, hard, ...(await adminEventPayload(params.slug)) })
   }
 
   await softCloseNow(ev)
+  revalidatePath('/')
   // Re-read: the reminder wording and eligibility depend on the new close time.
   const closed = await getGalaEventForAdmin(params.slug)
   const reminders = parsed.data.remind ? await sendPayReminders(closed) : null

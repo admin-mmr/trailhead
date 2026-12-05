@@ -287,11 +287,3 @@ export async function findMemberForAuth(email: string): Promise<Member | null> {
   return findMemberByEmail(email)
 }
 
-export async function getPaymentHistory(memberId: string) {
-  const db = getDb()
-  const [rows] = await db.execute<any[]>(
-    `SELECT * FROM payments WHERE MemberID = ? ORDER BY CreatedAt DESC`,
-    [memberId]
-  )
-  return rows
-}
