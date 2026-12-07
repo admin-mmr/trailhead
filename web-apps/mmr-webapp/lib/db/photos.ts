@@ -408,20 +408,28 @@ export async function upsertBibAssignment(
 // ─────────────────────────────────────────────────────────────
 
 export async function searchMembers(query: string, limit = 10) {
-  const q = `%${query}%`
+  // Every word must match the ID or a name ("wei chen", "chen wei", "A0123").
+  // No LOWER() on the columns — utf8mb4_unicode_ci is already case-insensitive.
+  const words = query.trim().split(/\s+/).filter(Boolean).slice(0, 4)
+  if (words.length === 0) return []
+  const esc = (w: string) => w.replace(/[\\%_]/g, c => `\\${c}`)
+  const where = words.map(() => '(MemberID = ? OR FirstName LIKE ? OR LastName LIKE ?)').join(' AND ')
+  const params = words.flatMap(w => [w, `%${esc(w)}%`, `${esc(w)}%`])
   const [rows] = await pool.query<any[]>(
-    `SELECT MemberID, FirstName, LastName, Status
+    `SELECT MemberID, FirstName, LastName, Status, District
      FROM members
-     WHERE (MemberID LIKE ? OR FirstName LIKE ? OR LastName LIKE ?)
+     WHERE ${where}
        AND Status = 'active'
+     ORDER BY LastName, FirstName
      LIMIT ?`,
-    [query, q, q, limit]  // exact MemberID match first via LIKE fallback
+    [...params, limit]
   )
   return rows.map(r => ({
     memberId:  r.MemberID,
     firstName: r.FirstName,
     lastName:  r.LastName,
     status:    r.Status,
+    district:  r.District ?? null,
   }))
 }
 

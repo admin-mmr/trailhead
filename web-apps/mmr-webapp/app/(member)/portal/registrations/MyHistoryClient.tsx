@@ -4,7 +4,9 @@ import Link from 'next/link'
 import { Ticket, BadgeCheck, Heart } from 'lucide-react'
 import { useLang } from '@/lib/i18n/context'
 import type { MyEventRegistration, MyPayment } from '@/lib/db/my-history'
-import { MembershipNow, PaymentRow, RegistrationRow, Section, Sub, todayInNY, type Membership } from './_components/rows'
+import type { OpenRegistration } from '@/lib/db/gala/listing'
+import { myEventStatus } from '@/lib/my-event-status'
+import { MembershipNow, OpenEventRow, PaymentRow, RegistrationRow, Section, Sub, todayInNY, type Membership } from './_components/rows'
 
 /** Upcoming = event day is today or later (NY calendar). */
 export function splitByDate<T extends { eventDate: string }>(items: T[], today: string) {
@@ -15,16 +17,21 @@ export function splitByDate<T extends { eventDate: string }>(items: T[], today: 
 }
 
 export default function MyHistoryClient({
-  membership, registrations, payments,
+  membership, registrations, payments, openEvents = [],
 }: {
   membership: Membership | null
   registrations: MyEventRegistration[] | null
   payments: MyPayment[] | null
+  /** events taking registrations now (real, published, before the close) */
+  openEvents?: OpenRegistration[]
 }) {
   const { lang } = useLang()
   const t = (en: string, zh: string) => (lang === 'zh' ? zh : en)
   const today = todayInNY()
   const regs = splitByDate(registrations ?? [], today)
+  // Open events the member holds nothing live for (a cancelled one counts) → "Register".
+  // Ones they're already in show below under Upcoming with their status.
+  const toJoin = registrations == null ? [] : openEvents.filter(e => myEventStatus(e.slug, registrations) === 'none')
   const membershipPays = (payments ?? []).filter(p => p.category === 'membership')
   const donations = (payments ?? []).filter(p => p.category === 'donation')
   const loadFailed = (
@@ -38,6 +45,11 @@ export default function MyHistoryClient({
       <Section icon={<Ticket className="h-5 w-5 text-brand-crimson" />} title={t('Event registrations', '活动报名')}>
         {registrations == null ? loadFailed : (
           <>
+            {toJoin.length > 0 && (
+              <Sub title={t('Open for registration', '正在报名')}>
+                {toJoin.map(e => <OpenEventRow key={e.slug} e={e} t={t} lang={lang} />)}
+              </Sub>
+            )}
             <Sub title={t('Upcoming', '即将到来')}>
               {regs.upcoming.length === 0
                 ? <p className="text-sm text-gray-500">{t('No upcoming event registrations.', '暂无即将到来的活动报名。')}</p>
