@@ -5,6 +5,7 @@ import { ArrowRight, Ticket } from 'lucide-react'
 import { useLang } from '@/lib/i18n/context'
 import { formatLongDate } from '@/lib/date'
 import type { OpenRegistration } from '@/lib/db/gala/listing'
+import type { MyEventStatus } from '@/lib/my-event-status'
 
 /**
  * "Event registration" — club events taking sign-ups right now (the gala
@@ -63,7 +64,16 @@ export function HomeEventRegistrations({ events }: { events: OpenRegistration[] 
 }
 
 /** Member dashboard: one card per open event, in the quick-links grid. */
-export function PortalEventRegistrations({ events, registered = [] }: { events: OpenRegistration[]; registered?: string[] }) {
+/** What the card's kicker says for the member's standing. */
+export const STATUS_LABEL: Record<MyEventStatus, [string, string]> = {
+  registered: ["✓ You're registered · view or change", '✓ 您已报名 · 查看或修改'],
+  guest:      ["✓ You're registered as a guest", '✓ 已有人为您报名'],
+  waitlist:   ["You're on the waitlist", '您在候补名单中'],
+  unpaid:     ['Saved, not paid yet · finish & pay', '已保存，尚未付款 · 完成付款'],
+  none:       ['Event registration · register now', '活动报名 · 立即报名'],
+}
+
+export function PortalEventRegistrations({ events, status = {} }: { events: OpenRegistration[]; status?: Record<string, MyEventStatus> }) {
   const c = useCopy()
   return (
     <>
@@ -75,9 +85,7 @@ export function PortalEventRegistrations({ events, registered = [] }: { events: 
           </div>
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wide text-brand-crimson">
-              {registered.includes(e.slug)
-                ? (c.zh ? '✓ 您已报名 · 查看或修改' : "✓ You're registered · view or change")
-                : (c.zh ? '活动报名' : 'Event registration')}
+              {STATUS_LABEL[status[e.slug] ?? 'none'][c.zh ? 1 : 0]}
             </p>
             <p className="font-semibold text-gray-900">{c.title(e)}</p>
             <p className="text-gray-500 text-sm">{c.date(e.eventDate)} · {c.closes(e.closesAt)}</p>

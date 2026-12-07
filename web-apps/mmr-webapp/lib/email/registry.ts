@@ -32,10 +32,10 @@ import {
   autoMatchConfirmationEmailHtml,
   familyRenewalEmailHtml,
   familyMemberAddedEmailHtml,
-  passwordResetEmailHtml,
 } from './templates'
 import { GALA_TEMPLATE_PREVIEWS } from './registry-gala'
 import { RENEWAL_TEMPLATE_PREVIEWS } from './registry-renewal'
+import { ACCOUNT_TEMPLATE_PREVIEWS } from './registry-account'
 import { RENEWAL_STAGES } from '../membership/renewal-stages'
 
 /**
@@ -62,6 +62,7 @@ export const EMAIL_TYPES = {
   gala_pay_reminder:       'gala_pay_reminder',
   gala_cancellation:       'gala_cancellation',
   gala_access_link:        'gala_access_link',
+  member_id_lookup:        'member_id_lookup',
 } as const
 
 export type EmailType = (typeof EMAIL_TYPES)[keyof typeof EMAIL_TYPES]
@@ -260,19 +261,7 @@ export const EMAIL_TEMPLATE_PREVIEWS: TemplatePreview[] = [
         planLabel: 'Individual Membership',
       }),
   },
-  {
-    id:          'password_reset',
-    emailType:   EMAIL_TYPES.password_reset,
-    label:       'Password reset',
-    description: 'Preview only — the real mail carries a live single-use token.',
-    subject:     'Reset your MMR password',
-    render: () =>
-      passwordResetEmailHtml({
-        firstName:  SAMPLE.firstName,
-        resetUrl:   '/auth/reset-password?token=SAMPLE-TOKEN-NOT-VALID',
-        expiryMins: 60,
-      }),
-  },
+  ...ACCOUNT_TEMPLATE_PREVIEWS,
   ...RENEWAL_TEMPLATE_PREVIEWS,
   ...GALA_TEMPLATE_PREVIEWS,
 ]

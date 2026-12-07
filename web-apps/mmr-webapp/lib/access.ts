@@ -81,6 +81,10 @@ export const ACCESS_CONFIG: AccessRule[] = [
   // here would lock non-members out entirely.
   { prefix: '/gala',                  tier: 'public', note: 'Gala registration page — members and non-members' },
   { prefix: '/api/gala',              tier: 'public', note: 'Gala cart/checkout — caller resolved from session or resume token in the handler' },
+  // "Find my member ID" must work for someone who can't sign in. Results are
+  // masked and the full ID is only emailed to the address on file.
+  { prefix: '/member-lookup',         tier: 'public', note: 'Find my member ID page — no login' },
+  { prefix: '/api/member-lookup',     tier: 'public', note: 'Member ID lookup — masked results, full ID only by email to the address on file' },
 ]
 
 /**

@@ -33,3 +33,13 @@ export function Card(props: { title?: string; children: React.ReactNode }) {
 }
 
 export const money = (n: number) => `$${n.toFixed(2).replace(/\.00$/, '')}`
+
+/** "Forgot your member ID?" → the public lookup page, in a new tab so the form keeps its state. */
+export function LookupLink({ t }: { t: (en: string, zh: string) => string }) {
+  return (
+    <a href="/member-lookup" target="_blank" rel="noopener"
+      className="inline-block mt-1 text-xs text-brand-crimson underline">
+      {t('Don’t know your member ID? Look it up', '不知道会员号？点此查询')}
+    </a>
+  )
+}

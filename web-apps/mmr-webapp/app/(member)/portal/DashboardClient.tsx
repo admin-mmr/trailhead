@@ -8,6 +8,7 @@ import { formatLocaleDate, daysUntilExpiryNY } from '@/lib/date'
 import type { Member } from '@/types'
 import RenewEarlyCard from './_components/RenewEarlyCard'
 import { PortalEventRegistrations } from '@/components/events/EventRegistrations'
+import type { MyEventStatus } from '@/lib/my-event-status'
 import type { OpenRegistration } from '@/lib/db/gala/listing'
 import type { MyPayment } from '@/lib/db/my-history'
 import RecentPayments from './_components/RecentPayments'
@@ -27,10 +28,10 @@ interface Props {
   /** External race-photo gallery (config-driven, already scheme-validated). */
   galleryUrl?: string | null
   registrations?: OpenRegistration[]
-  registeredSlugs?: string[]
+  eventStatus?: Record<string, MyEventStatus>
 }
 
-export default function DashboardClient({ member, payments, galleryUrl, registrations = [], registeredSlugs = [] }: Props) {
+export default function DashboardClient({ member, payments, galleryUrl, registrations = [], eventStatus = {} }: Props) {
   const { lang } = useLang()
   const [pendingEvents, setPendingEvents] = useState<PendingEvent[]>([])
   const [loadingPending, setLoadingPending] = useState(false)
@@ -196,7 +197,7 @@ export default function DashboardClient({ member, payments, galleryUrl, registra
 
       {/* Quick links */}
       <div className="grid sm:grid-cols-2 gap-4">
-        <PortalEventRegistrations events={registrations} registered={registeredSlugs} />
+        <PortalEventRegistrations events={registrations} status={eventStatus} />
 
         <Link href="/portal/events" className="card p-5 flex items-center gap-4 hover:border-brand-orange/30 border-2 border-transparent transition-colors">
           <div className="w-12 h-12 bg-brand-navy/10 rounded-xl flex items-center justify-center">

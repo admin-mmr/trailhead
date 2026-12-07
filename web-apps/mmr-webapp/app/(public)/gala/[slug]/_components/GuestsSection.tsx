@@ -3,7 +3,8 @@
 import { Plus, Trash2, Undo2 } from 'lucide-react'
 import { GALA_LIMITS, type MemberCheck } from '@/lib/gala-shared'
 import type { CartForm, GuestForm } from './useGalaCart'
-import { Card, Field, inputCls } from './fields'
+import { Card, Field, LookupLink, inputCls } from './fields'
+import { GuestMemberPicker } from './GuestMemberPicker'
 
 export interface PaidGuest { key: string; firstName: string; lastName: string; priceType: 'member' | 'nonmember'; price: number }
 
@@ -34,8 +35,10 @@ export function GuestsSection(props: {
   paidGuests?: PaidGuest[]
   /** new guests can be added (registration open) */
   canAdd?: boolean
+  /** signed-in member: offer the member search (name · ID · district) */
+  signedIn?: boolean
 }) {
-  const { t, form, update, maxGuests, checks, isTopUp, paidGuests = [], canAdd = true } = props
+  const { t, form, update, maxGuests, checks, isTopUp, paidGuests = [], canAdd = true, signedIn = false } = props
   const removing = new Set(form.removeGuests)
   const toggleRemove = (key: string) => update({
     removeGuests: removing.has(key) ? form.removeGuests.filter(k => k !== key) : [...form.removeGuests, key],
@@ -87,6 +90,10 @@ export function GuestsSection(props: {
                 </button>
               </div>
             </div>
+            {signedIn && (
+              <GuestMemberPicker t={t}
+                onPick={m => setGuest(i, { firstName: m.firstName, lastName: m.lastName, memberId: m.memberId })} />
+            )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label={t('First name', '名')} required>
                 <input className={inputCls} value={g.firstName} maxLength={GALA_LIMITS.nameMax}
@@ -100,6 +107,7 @@ export function GuestsSection(props: {
                 <input className={inputCls} value={g.memberId} maxLength={GALA_LIMITS.memberIdMax} placeholder="A0123"
                   onChange={e => setGuest(i, { memberId: e.target.value })} />
                 {g.memberId.trim() && checks?.[i] && <div className="mt-1.5"><CheckBadge check={checks[i]} t={t} /></div>}
+                {!g.memberId.trim() && <LookupLink t={t} />}
               </Field>
               <Field label={t('Email (optional)', '邮箱（选填）')}>
                 <input className={inputCls} type="email" inputMode="email" autoComplete="off" value={g.email}

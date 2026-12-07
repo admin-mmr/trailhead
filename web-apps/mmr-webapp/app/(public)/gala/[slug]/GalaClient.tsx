@@ -141,7 +141,7 @@ export default function GalaClient({ slug }: { slug: string }) {
             )}
             <GuestsSection t={t} form={g.form} update={g.update} maxGuests={guestRoom}
               checks={guestChecks} isTopUp={isTopUp} paidGuests={isTopUp ? paidGuestList : []}
-              canAdd={!isTopUp || ev.registrationOpen} />
+              canAdd={!isTopUp || ev.registrationOpen} signedIn={signedIn} />
             <SummaryPanel t={t} ev={ev} form={g.form} update={g.update} cart={cart} dirty={g.dirty}
               isTopUp={isTopUp} signedIn={signedIn} meActive={me?.active ?? false} busy={g.busy}
               live={{ registrant: registrantCheck, guests: guestChecks, pending: live.pending }}

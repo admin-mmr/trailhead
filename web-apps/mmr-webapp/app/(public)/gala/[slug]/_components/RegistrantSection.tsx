@@ -3,7 +3,7 @@
 import { GALA_LIMITS, GALA_TEAMS, type MemberCheck } from '@/lib/gala-shared'
 import { CheckBadge } from './GuestsSection'
 import type { CartForm } from './useGalaCart'
-import { Card, Field, inputCls } from './fields'
+import { Card, Field, LookupLink, inputCls } from './fields'
 
 export function RegistrantSection(props: {
   t: (en: string, zh: string) => string
@@ -65,6 +65,7 @@ export function RegistrantSection(props: {
             <input className={inputCls} value={form.memberId} maxLength={GALA_LIMITS.memberIdMax}
               placeholder="A0123" onChange={e => update({ memberId: e.target.value })} />
             {form.memberId.trim() && check && <div className="mt-1.5"><CheckBadge check={check} t={t} /></div>}
+            {(!form.memberId.trim() || check === 'unverified') && <LookupLink t={t} />}
           </Field>
         )}
       </div>

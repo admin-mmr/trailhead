@@ -6,6 +6,7 @@
 import { requireSession } from '@/lib/auth/session'
 import { getMemberById } from '@/lib/db/members'
 import { getMyEventRegistrations, getMyPayments } from '@/lib/db/my-history'
+import { getOpenRegistrations } from '@/lib/db/gala/listing'
 import MyHistoryClient from './MyHistoryClient'
 
 export const metadata = { title: 'My Registrations & Payments | MMR Member Portal' }
@@ -14,16 +15,18 @@ export const dynamic = 'force-dynamic'
 export default async function MyRegistrationsPage() {
   const session = await requireSession()
   // Each read degrades to "nothing to show" rather than taking the page down.
-  const [member, registrations, payments] = await Promise.all([
+  const [member, registrations, payments, openEvents] = await Promise.all([
     getMemberById(session.memberId).catch(() => null),
     getMyEventRegistrations(session.memberId).catch(() => null),
     getMyPayments(session.memberId).catch(() => null),
+    getOpenRegistrations().catch(() => []),
   ])
   return (
     <MyHistoryClient
       membership={member ? { status: member.status, expiresAt: member.expiresAt ?? null, membershipType: member.membershipType } : null}
       registrations={registrations}
       payments={payments}
+      openEvents={openEvents}
     />
   )
 }

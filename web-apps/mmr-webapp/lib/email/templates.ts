@@ -54,3 +54,5 @@ export {
   galaAccessLinkEmailHtml,
   type GalaEmailAttendee,
 } from './templates/gala'
+
+export { memberIdLookupEmailHtml } from './templates/member-lookup'

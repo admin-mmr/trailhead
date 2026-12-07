@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { formatLongDate } from '@/lib/date'
 import type { MyEventRegistration, MyPayment } from '@/lib/db/my-history'
+import type { OpenRegistration } from '@/lib/db/gala/listing'
 import type { MemberStatus, MembershipType } from '@/types'
 
 type T = (en: string, zh: string) => string
@@ -70,6 +71,26 @@ export function RegistrationRow({ r, upcoming, t, lang }: { r: MyEventRegistrati
         {action && (
           <Link href={`/gala/${r.slug}`} className="text-sm font-medium text-brand-orange hover:underline">{action} →</Link>
         )}
+      </div>
+    </div>
+  )
+}
+
+/** An open event the member hasn't registered for yet. */
+export function OpenEventRow({ e, t, lang }: { e: OpenRegistration; t: T; lang: string }) {
+  const title = lang === 'zh' && e.titleZh ? e.titleZh : e.titleEn
+  const closes = new Date(e.closesAt).toLocaleDateString(lang === 'zh' ? 'zh-CN' : 'en-US',
+    { timeZone: 'America/New_York', month: 'short', day: 'numeric' })
+  return (
+    <div className="py-3 flex flex-wrap items-start justify-between gap-3">
+      <div className="min-w-0">
+        <p className="font-medium text-gray-900">{title}</p>
+        <p className="text-sm text-gray-500">{day(e.eventDate, lang)}{e.venueName ? ` · ${e.venueName}` : ''}</p>
+        <p className="text-sm text-gray-500">{t(`Registration closes ${closes}`, `${closes} 截止报名`)}</p>
+      </div>
+      <div className="flex items-center gap-3">
+        <span className="rounded-full px-2.5 py-0.5 text-xs font-semibold bg-gray-100 text-gray-600">{t('Not registered', '未报名')}</span>
+        <Link href={`/gala/${e.slug}`} className="text-sm font-medium text-brand-orange hover:underline">{t('Register', '报名')} →</Link>
       </div>
     </div>
   )
