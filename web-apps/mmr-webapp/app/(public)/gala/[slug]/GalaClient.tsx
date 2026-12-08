@@ -94,8 +94,9 @@ export default function GalaClient({ slug }: { slug: string }) {
         )}
         {g.cancelled && (
           <Banner tone="green">
-            {(g.cancelled.all ? t('Your registration is cancelled.', '您的报名已取消。') : t(`${g.cancelled.people} guest(s) removed.`, `已取消 ${g.cancelled.people} 位来宾。`))}{' '}
-            {g.cancelled.refund <= 0 && g.cancelled.fee <= 0 ? t('Change saved — nothing to pay or refund.', '修改已保存，无需付款也无退款。')
+            {(g.cancelled.all ? t('Your registration is cancelled.', '您的报名已取消。') : t(`${g.cancelled.people} guest(s) changed.`, `已更换 ${g.cancelled.people} 位来宾。`))}{' '}
+            {(g.cancelled.kept ?? 0) > 0 ? t(`Change saved. Thank you — the ${money(g.cancelled.kept!)} difference is kept as your donation to the club (we don’t issue refunds).`, `修改已保存。感谢您——差额 ${money(g.cancelled.kept!)} 将作为您对俱乐部的捐赠（本活动不接受退款）。`)
+              : g.cancelled.refund <= 0 && g.cancelled.fee <= 0 ? t('Change saved — nothing to pay.', '修改已保存，无需付款。')
               : g.cancelled.refund <= 0 ? t('No refund is due.', '无退款。')
               : g.cancelled.status === 'simulated' ? t(`Refund of ${money(g.cancelled.refund)} simulated — nothing was charged.`, `模拟退款 ${money(g.cancelled.refund)}，未实际扣款。`)
               : g.cancelled.status === 'failed' ? t(`Your seats are released. The ${money(g.cancelled.refund)} refund could not be sent automatically — the club has been notified and will process it.`, `名额已释放。${money(g.cancelled.refund)} 退款未能自动发出，俱乐部已收到通知，会尽快处理。`)
@@ -122,14 +123,13 @@ export default function GalaClient({ slug }: { slug: string }) {
 
         <PaidOrders t={t} orders={paidOrders} isTest={ev.isTest} />
         <CartStatus t={t} cart={cart} onResume={g.pay} busy={!!g.busy} />
-        <CancelPanel t={t} lang={lang} ev={ev} orders={paidOrders} refunds={g.data.refunds ?? []}
-          busy={g.busy === 'cancel'} onCancel={g.cancel} />
+        <CancelPanel t={t} lang={lang} orders={paidOrders} refunds={g.data.refunds ?? []} />
 
         {canEdit && !showForm && (
           <button type="button" onClick={() => setAddingGuests(true)}
             className="w-full py-3 rounded-xl border-2 border-dashed border-lantern-line text-lantern-ink font-medium
                        hover:border-brand-crimson hover:text-brand-crimson">
-            {t('Change guests (add or remove)', '修改来宾（追加或删除）')}
+            {t('Change guests (add or replace)', '修改来宾（追加或更换）')}
           </button>
         )}
 

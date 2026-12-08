@@ -1,7 +1,9 @@
 // ============================================================
 // lib/db/gala/cancel.ts — cancel a paid registration, or remove some guests
 //
-// Decided 12-04: allowed until gala_events.cancel_deadline (NULL = off).
+// ⚠️ DISABLED 12-07 (GALA_REFUNDS_ENABLED = false): no refunds at all — paid
+// guests can only be replaced (lib/db/gala/change.ts). Kept for the history rows
+// and in case refunds come back. Was: allowed until gala_events.cancel_deadline.
 // Tickets are refunded to the card minus a flat $5 (GALA_REFUND_FEE) per
 // cancellation; the extra contribution is never refunded.
 //
@@ -17,7 +19,7 @@
 import type { PoolConnection, RowDataPacket } from 'mysql2/promise'
 import { pool } from '@/lib/db/connection'
 import {
-  allocateRefund, refundFor, toCents,
+  GALA_REFUNDS_ENABLED, allocateRefund, refundFor, toCents,
   type GalaCancelRequest, type GalaCancelResult, type GalaRefundStatus, type GalaRefundView,
 } from '@/lib/gala-shared'
 import { canCancelNow } from './event'
@@ -44,15 +46,19 @@ export interface ActiveRow {
   paymentIntent: string | null
 }
 
-const CLOSED = new GalaError(403, {
-  en: 'Cancellations are not available for this event right now.',
-  zh: '本活动目前不接受取消报名。',
-}, 'cancel_closed')
+/** No refunds (decided 12-07): paid registrations can't be cancelled — guests can be replaced instead. */
+export const NO_REFUNDS = new GalaError(403, {
+  en: 'We don’t issue refunds, so a paid registration can’t be cancelled. You can add guests or replace a guest with someone else.',
+  zh: '本活动不接受退款，已付款的报名无法取消。您可以追加来宾，或将来宾更换为他人。',
+}, 'no_refunds')
 
 export async function cancelRegistration(
   ev: GalaEventRow, caller: GalaCaller, req: GalaCancelRequest, now: Date = new Date()
 ): Promise<CancelOutcome> {
-  if (!canCancelNow(ev, now)) throw CLOSED
+  if (!GALA_REFUNDS_ENABLED) throw NO_REFUNDS
+  if (!canCancelNow(ev, now)) {
+    throw new GalaError(403, { en: 'Cancellations are not available for this event right now.', zh: '本活动目前不接受取消报名。' }, 'cancel_closed')
+  }
   const reg = await findRegistration(ev.id, caller)
   if (!reg.root || reg.root.status !== 'paid') {
     throw new GalaError(404, { en: 'No paid registration found.', zh: '找不到已付款的报名。' }, 'not_registered')
