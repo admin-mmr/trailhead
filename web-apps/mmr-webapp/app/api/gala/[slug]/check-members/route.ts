@@ -2,10 +2,12 @@
 // is being filled in, so a wrong ID / last name shows its warning (and the
 // non-member price) immediately instead of at save time (tester feedback 12-01).
 //
-// Same check the cart save runs (`checkMembers`), and it reveals no more than a
-// save already does: only a check result per row, never a name or status.
-// Unknown IDs and wrong last names both come back 'unverified', so this can't
-// be used to tell which member IDs exist. Saving and checkout still re-check.
+// Same check the cart save runs (`checkMembers`): a check result per row, never
+// a name or status. Unknown IDs and wrong last names both come back
+// 'unverified', so this can't be used to tell which member IDs exist. A row
+// whose ID + last name MATCH also gets its gala Team (from `District`) so the
+// form can fill it in — someone who already knows both learns only an area.
+// Saving and checkout still re-check.
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { checkMembers, getGalaEvent } from '@/lib/db/gala'
@@ -28,5 +30,5 @@ export const POST = withGala(async (req: Request, { params }: { params: { slug: 
     return NextResponse.json({ ok: false, error: 'Invalid request.', errorZh: '请求无效。' }, { status: 400 })
   }
   const results = await checkMembers(parsed.data.people.map(p => ({ memberId: p.memberId ?? null, lastName: p.lastName })))
-  return NextResponse.json({ ok: true, checks: results.map(r => r.check) })
+  return NextResponse.json({ ok: true, checks: results.map(r => r.check), teams: results.map(r => r.team || null) })
 })

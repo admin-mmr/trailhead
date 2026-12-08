@@ -7,7 +7,7 @@ import {
   canCancelNow, canPayOrder, countSeatsTaken, removalViews, findRegistration, getAttendees, getSessionMemberProfile, refundsForRegistration,
   toCartView, toPaidView, toPublicEvent, type GalaCaller, type GalaEventRow, type GalaOrderRow,
 } from '@/lib/db/gala'
-import type { GalaCartResponse, GalaCartView } from '@/lib/gala-shared'
+import { teamFromDistrict, type GalaCartResponse, type GalaCartView } from '@/lib/gala-shared'
 
 /** The open cart as the page shows it. */
 async function openCartView(ev: GalaEventRow, order: GalaOrderRow): Promise<GalaCartView> {
@@ -34,6 +34,7 @@ export async function buildCartResponse(
       me = {
         memberId: p.memberId, firstName: p.firstName, lastName: p.lastName,
         email: p.email, wechatId: p.wechatId, active: p.status === 'active' || p.status === 'lifetime',
+        team: teamFromDistrict(p.district),
       }
     }
   }
