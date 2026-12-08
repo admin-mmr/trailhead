@@ -8,7 +8,7 @@
 
 import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise'
 import { pool } from '@/lib/db/connection'
-import type { MemberCheck } from '@/lib/gala-shared'
+import { teamFromDistrict, type MemberCheck } from '@/lib/gala-shared'
 import { GalaError } from './types'
 
 const PRICED_AS_MEMBER = new Set(['active', 'lifetime'])
@@ -22,6 +22,8 @@ export interface MemberCheckResult {
   check:    MemberCheck
   /** set only when the ID + last name matched (whatever the status) */
   memberId: string | null
+  /** gala Team from the member's District — only when the ID + last name matched */
+  team?:    string
 }
 
 /** Same comparison the DB collation (utf8mb4_unicode_ci) makes: case- and accent-insensitive. */
@@ -45,15 +47,15 @@ export function normalizeMemberId(raw: string | null | undefined): string | null
  */
 export async function checkMembers(claims: MemberClaim[]): Promise<MemberCheckResult[]> {
   const ids = Array.from(new Set(claims.map(c => normalizeMemberId(c.memberId)).filter(Boolean))) as string[]
-  const found = new Map<string, { lastName: string; status: string }>()
+  const found = new Map<string, { lastName: string; status: string; district: string }>()
 
   if (ids.length) {
     const [rows] = await pool.execute<RowDataPacket[]>(
-      `SELECT MemberID, LastName, Status FROM members WHERE MemberID IN (${ids.map(() => '?').join(',')})`,
+      `SELECT MemberID, LastName, Status, District FROM members WHERE MemberID IN (${ids.map(() => '?').join(',')})`,
       ids
     )
     for (const r of rows) {
-      found.set(String(r.MemberID).toUpperCase(), { lastName: String(r.LastName ?? ''), status: String(r.Status ?? '') })
+      found.set(String(r.MemberID).toUpperCase(), { lastName: String(r.LastName ?? ''), status: String(r.Status ?? ''), district: String(r.District ?? '') })
     }
   }
 
@@ -62,9 +64,10 @@ export async function checkMembers(claims: MemberClaim[]): Promise<MemberCheckRe
     if (!id) return { check: 'nonmember', memberId: null }
     const m = found.get(id)
     if (!m || !sameName(m.lastName, c.lastName)) return { check: 'unverified', memberId: null }
+    const team = teamFromDistrict(m.district)
     return PRICED_AS_MEMBER.has(m.status)
-      ? { check: 'member', memberId: id }
-      : { check: 'inactive', memberId: id }
+      ? { check: 'member', memberId: id, team }
+      : { check: 'inactive', memberId: id, team }
   })
 }
 
@@ -75,12 +78,13 @@ export interface SessionMemberProfile {
   email:     string
   wechatId:  string | null
   status:    string
+  district:  string
 }
 
 /** The signed-in member's own row — the registrant's name comes from here, not the form. */
 export async function getSessionMemberProfile(memberId: string): Promise<SessionMemberProfile | null> {
   const [rows] = await pool.execute<RowDataPacket[]>(
-    'SELECT MemberID, FirstName, LastName, Email, WeChatID, Status FROM members WHERE MemberID = ? LIMIT 1',
+    'SELECT MemberID, FirstName, LastName, Email, WeChatID, Status, District FROM members WHERE MemberID = ? LIMIT 1',
     [memberId]
   )
   const r = rows[0]
@@ -92,6 +96,7 @@ export async function getSessionMemberProfile(memberId: string): Promise<Session
     email:     String(r.Email ?? ''),
     wechatId:  r.WeChatID ? String(r.WeChatID) : null,
     status:    String(r.Status ?? ''),
+    district:  String(r.District ?? ''),
   }
 }
 

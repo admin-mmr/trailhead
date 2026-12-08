@@ -93,20 +93,25 @@ describe('live member check', () => {
                      capacity: 250, member_price: 60, nonmember_price: 70, max_guests: 6, status: 'open', is_test: 0 }]]
         }
         if (/FROM members/.test(sql)) {
-          return [[{ MemberID: 'A0001', LastName: 'Chen', Status: 'active' }, { MemberID: 'A0005', LastName: 'Li', Status: 'inactive' }]]
+          return [[{ MemberID: 'A0001', LastName: 'Chen', Status: 'active', District: 'Queens' },
+                   { MemberID: 'A0005', LastName: 'Li', Status: 'inactive', District: 'New Jersey (excl. JC)' }]]
         }
         return [[]]
       })
     })
 
-    it('returns only a check per row — never a name or status', async () => {
+    it('returns a check per row, and a Team only where ID + last name matched — never a name or status', async () => {
       const res = await call({ people: [
         { memberId: 'a0001', lastName: 'chen' }, { memberId: 'A0001', lastName: 'Wang' },
         { memberId: 'A9999', lastName: 'Chen' }, { memberId: 'A0005', lastName: 'Li' }, { memberId: null, lastName: 'Zhao' },
       ] })
       const d = await res.json()
       expect(res.status).toBe(200)
-      expect(d).toEqual({ ok: true, checks: ['member', 'unverified', 'unverified', 'inactive', 'nonmember'] })
+      expect(d).toEqual({
+        ok: true,
+        checks: ['member', 'unverified', 'unverified', 'inactive', 'nonmember'],
+        teams:  ['queens', null, null, 'new_jersey', null],   // a wrong last name learns nothing
+      })
     })
 
     it('rejects a malformed or oversized request', async () => {

@@ -48,6 +48,18 @@ export const GALA_TEAMS: { value: string; en: string; zh: string }[] = [
 ]
 export const GALA_TEAM_VALUES = GALA_TEAMS.map(t => t.value)
 
+/**
+ * A member's `members.District` → the gala Team choice, or '' when it doesn't
+ * map (blank/unknown districts leave the field for the person to pick).
+ * Districts use the same area names; prod also has "New Jersey (excl. JC)",
+ * so a parenthetical note is dropped before comparing.
+ */
+export function teamFromDistrict(district: string | null | undefined): string {
+  const d = (district ?? '').replace(/\(.*?\)/g, '').trim().toLowerCase()
+  if (!d) return ''
+  return GALA_TEAMS.find(t => t.en.toLowerCase() === d || t.value === d)?.value ?? ''
+}
+
 export interface GalaEventPublic {
   slug:                 string
   titleEn:              string
@@ -160,7 +172,9 @@ export interface GalaCartResponse {
   event:      GalaEventPublic
   signedIn:   boolean
   /** signed-in member's own details, to prefill a new cart */
-  me?:        { memberId: string; firstName: string; lastName: string; email: string; wechatId: string | null; active: boolean }
+  me?:        { memberId: string; firstName: string; lastName: string; email: string; wechatId: string | null; active: boolean
+                /** gala Team from their District ('' when it doesn't map) */
+                team: string }
   cart:       GalaCartView | null
   paidOrders: GalaPaidOrderView[]
   /** the caller had an unpaid registration that a hard close expired */

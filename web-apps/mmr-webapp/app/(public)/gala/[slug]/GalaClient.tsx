@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { useLang } from '@/lib/i18n/context'
 import { useGalaCart } from './_components/useGalaCart'
@@ -33,6 +33,17 @@ export default function GalaClient({ slug }: { slug: string }) {
   ])
   const registrantCheck = checkRegistrant ? live.checks[0] : undefined
   const guestChecks = live.checks.slice(checkRegistrant ? 1 : 0)
+  // Team = the member's District: once the registrant's ID + last name match,
+  // fill it in once — never over a team the person already picked, and not
+  // again if they clear it.
+  const registrantTeam = checkRegistrant ? live.teams[0] : ''
+  const { update, form: { team: currentTeam } } = g
+  const autoFilled = useRef('')
+  useEffect(() => {
+    if (!registrantTeam || autoFilled.current === registrantTeam) return
+    autoFilled.current = registrantTeam
+    if (!currentTeam) update({ team: registrantTeam })
+  }, [registrantTeam, currentTeam, update])
 
   if (g.loading) {
     return <Shell><div className="flex justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-brand-crimson" /></div></Shell>
