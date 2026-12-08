@@ -11,6 +11,7 @@ jest.mock('next/server', () => ({ NextResponse: { json: jest.fn((body: unknown, 
 import { cartTotals, priceFor, toCents } from '@/lib/gala-shared'
 import { checkMembers, normalizeMemberId } from '@/lib/db/gala/members'
 import { teamFromDistrict, GALA_TEAMS } from '@/lib/gala-shared'
+import { DISTRICTS } from '@/lib/districts'
 import { CartSchema, getCaller, withGala } from '@/lib/gala/route-helpers'
 import { GalaError } from '@/lib/db/gala/types'
 import { pool } from '@/lib/db/connection'
@@ -85,6 +86,10 @@ describe('teamFromDistrict (Team = District)', () => {
     expect(teamFromDistrict('Westchester')).toBe('westchester')
     expect(teamFromDistrict('Connecticut')).toBe('connecticut')
     expect(teamFromDistrict('Other')).toBe('other')
+  })
+
+  it('every District a member can pick (lib/districts.ts) has a Team', () => {
+    for (const d of DISTRICTS) expect(teamFromDistrict(d.value)).not.toBe('')
   })
 
   it('leaves the field blank for a missing or unknown district', () => {
