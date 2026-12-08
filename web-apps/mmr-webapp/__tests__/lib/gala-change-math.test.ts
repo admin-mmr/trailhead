@@ -1,95 +1,82 @@
 /**
  * Editing a PAID gala registration — the pricing rule, every permutation.
  * changeTotals() is the one function the page preview, the save checks,
- * checkout and the instant settle all use, so these cases are the contract:
- *   net > 0  → pay the difference (+ donation), NO $5 fee
- *   net = 0  → nothing to pay or refund (a donation alone is still charged)
- *   net < 0  → refund the difference minus $5 (never below 0)
+ * checkout and the instant settle all use, so these cases are the contract.
+ * NO REFUNDS (decided 12-07):
+ *   net > 0  → pay the difference (+ donation), no fee
+ *   net ≤ 0  → nothing to pay (a donation alone is still charged); a negative
+ *              difference is `kept` as a donation — refund and fee are always 0
+ * Removing without replacing is refused by replacementsOk(), not by the math.
  * Prices as configured for 2027: member $60, non-member $70.
  */
 
-import { allocateRefund, changeTotals, refundFor } from '@/lib/gala-shared'
+import { allocateRefund, changeTotals, replacementsOk } from '@/lib/gala-shared'
 
 const M = { price: 60 } // member ticket
 const N = { price: 70 } // non-member ticket
 
 type Case = [
   label: string, added: { price: number }[], removed: { price: number }[], donation: number,
-  expected: { kind: 'pay' | 'even' | 'refund'; charge: number; fee: number; refund: number; creditUsed: number },
+  expected: { kind: 'pay' | 'even'; charge: number; kept: number; creditUsed: number },
 ]
 
 const CASES: Case[] = [
-  // 1–2: add only — a plain top-up, no fee ever
-  ['1. add a member',                        [M],       [],        0, { kind: 'pay',    charge: 60,  fee: 0, refund: 0,   creditUsed: 0 }],
-  ['2. add a non-member',                    [N],       [],        0, { kind: 'pay',    charge: 70,  fee: 0, refund: 0,   creditUsed: 0 }],
-  ['   add a member and a non-member',       [M, N],    [],        0, { kind: 'pay',    charge: 130, fee: 0, refund: 0,   creditUsed: 0 }],
-  // 3–4: remove only — refund minus $5
-  ['3. remove a member',                     [],        [M],       0, { kind: 'refund', charge: 0,   fee: 5, refund: 55,  creditUsed: 0 }],
-  ['4. remove a non-member',                 [],        [N],       0, { kind: 'refund', charge: 0,   fee: 5, refund: 65,  creditUsed: 0 }],
-  ['   remove a member and a non-member',    [],        [M, N],    0, { kind: 'refund', charge: 0,   fee: 5, refund: 125, creditUsed: 0 }],
-  // 5: one add + one remove in the same edit
-  ['5. swap member for member',              [M],       [M],       0, { kind: 'even',   charge: 0,   fee: 0, refund: 0,   creditUsed: 60 }],
-  ['5. swap non-member for non-member',      [N],       [N],       0, { kind: 'even',   charge: 0,   fee: 0, refund: 0,   creditUsed: 70 }],
-  ['5. add non-member, remove member',       [N],       [M],       0, { kind: 'pay',    charge: 10,  fee: 0, refund: 0,   creditUsed: 60 }],
-  ['5. add member, remove non-member',       [M],       [N],       0, { kind: 'refund', charge: 0,   fee: 5, refund: 5,   creditUsed: 60 }],
-  // 6: several added, one removed
-  ['6. add 3 (m,m,n), remove non-member',    [M, M, N], [N],       0, { kind: 'pay',    charge: 120, fee: 0, refund: 0,   creditUsed: 70 }],
-  ['6. add 3 (m,n,n), remove member',        [M, N, N], [M],       0, { kind: 'pay',    charge: 140, fee: 0, refund: 0,   creditUsed: 60 }],
-  ['6. add 2 non-members, remove member',    [N, N],    [M],       0, { kind: 'pay',    charge: 80,  fee: 0, refund: 0,   creditUsed: 60 }],
-  // 6: several removed, one added
-  ['6. remove 3 (m,n,n), add member',        [M],       [M, N, N], 0, { kind: 'refund', charge: 0,   fee: 5, refund: 135, creditUsed: 60 }],
-  ['6. remove 3 (m,m,n), add non-member',    [N],       [M, M, N], 0, { kind: 'refund', charge: 0,   fee: 5, refund: 115, creditUsed: 70 }],
-  ['6. remove 2 members, add non-member',    [N],       [M, M],    0, { kind: 'refund', charge: 0,   fee: 5, refund: 45,  creditUsed: 70 }],
+  // add only — a plain top-up
+  ['add a member',                        [M],       [],        0, { kind: 'pay',  charge: 60,  kept: 0,  creditUsed: 0 }],
+  ['add a non-member',                    [N],       [],        0, { kind: 'pay',  charge: 70,  kept: 0,  creditUsed: 0 }],
+  ['add a member and a non-member',       [M, N],    [],        0, { kind: 'pay',  charge: 130, kept: 0,  creditUsed: 0 }],
+  // one-for-one swaps
+  ['swap member for member',              [M],       [M],       0, { kind: 'even', charge: 0,   kept: 0,  creditUsed: 60 }],
+  ['swap non-member for non-member',      [N],       [N],       0, { kind: 'even', charge: 0,   kept: 0,  creditUsed: 70 }],
+  ['non-member replaces a member',        [N],       [M],       0, { kind: 'pay',  charge: 10,  kept: 0,  creditUsed: 60 }],
+  ['member replaces a non-member',        [M],       [N],       0, { kind: 'even', charge: 0,   kept: 10, creditUsed: 60 }],
+  // more added than replaced
+  ['add 3 (m,m,n), replace non-member',   [M, M, N], [N],       0, { kind: 'pay',  charge: 120, kept: 0,  creditUsed: 70 }],
+  ['add 2 non-members, replace member',   [N, N],    [M],       0, { kind: 'pay',  charge: 80,  kept: 0,  creditUsed: 60 }],
   // several each way
-  ['   add 2 members, remove m + n',         [M, M],    [M, N],    0, { kind: 'refund', charge: 0,   fee: 5, refund: 5,   creditUsed: 120 }],
-  ['   add 2 non-members, remove 2 members', [N, N],    [M, M],    0, { kind: 'pay',    charge: 20,  fee: 0, refund: 0,   creditUsed: 120 }],
-  ['   add m + n, remove n + m (reordered)', [M, N],    [N, M],    0, { kind: 'even',   charge: 0,   fee: 0, refund: 0,   creditUsed: 130 }],
+  ['2 members replace m + n',             [M, M],    [M, N],    0, { kind: 'even', charge: 0,   kept: 10, creditUsed: 120 }],
+  ['2 non-members replace 2 members',     [N, N],    [M, M],    0, { kind: 'pay',  charge: 20,  kept: 0,  creditUsed: 120 }],
+  ['m + n replace n + m (reordered)',     [M, N],    [N, M],    0, { kind: 'even', charge: 0,   kept: 0,  creditUsed: 130 }],
   // donations
-  ['   add a member + $10 contribution',     [M],       [],        10, { kind: 'pay',   charge: 70,  fee: 0, refund: 0,   creditUsed: 0 }],
-  ['   even swap + $25 contribution',        [M],       [M],       25, { kind: 'pay',   charge: 25,  fee: 0, refund: 0,   creditUsed: 60 }],
-  ['   pay-difference swap + $5',            [N],       [M],       5,  { kind: 'pay',   charge: 15,  fee: 0, refund: 0,   creditUsed: 60 }],
-  ['   contribution only, no guests',        [],        [],        40, { kind: 'pay',   charge: 40,  fee: 0, refund: 0,   creditUsed: 0 }],
+  ['add a member + $10 contribution',     [M],       [],        10, { kind: 'pay', charge: 70,  kept: 0,  creditUsed: 0 }],
+  ['even swap + $25 contribution',        [M],       [M],       25, { kind: 'pay', charge: 25,  kept: 0,  creditUsed: 60 }],
+  ['pay-difference swap + $5',            [N],       [M],       5,  { kind: 'pay', charge: 15,  kept: 0,  creditUsed: 60 }],
+  ['cheaper swap + $25 contribution',     [M],       [N],       25, { kind: 'pay', charge: 25,  kept: 10, creditUsed: 60 }],
+  ['contribution only, no guests',        [],        [],        40, { kind: 'pay', charge: 40,  kept: 0,  creditUsed: 0 }],
 ]
 
-describe('changeTotals — every add/remove permutation', () => {
+describe('changeTotals — every add/replace permutation, no refunds', () => {
   it.each(CASES)('%s', (_label, added, removed, donation, expected) => {
-    expect(changeTotals(added, removed, donation)).toMatchObject(expected)
+    expect(changeTotals(added, removed, donation)).toMatchObject({ ...expected, refund: 0, fee: 0 })
   })
 
-  it.each(CASES)('%s — money balances: charge − refund − fee = added + donation − removed', (_l, added, removed, donation) => {
+  it.each(CASES)('%s — money balances: charge − kept = added + donation − removed', (_l, added, removed, donation) => {
     const r = changeTotals(added, removed, donation)
     const add = added.reduce((s, a) => s + a.price, 0)
     const rem = removed.reduce((s, a) => s + a.price, 0)
-    if (r.kind === 'refund') {
-      // a refund never carries a donation (the save refuses that combination)
-      expect(r.refund + r.fee).toBe(rem - add)
-    } else {
-      expect(r.charge).toBe(add + donation - rem)
-    }
+    expect(r.charge - r.kept).toBe(add + donation - rem)
   })
 
-  it.each(CASES.filter(c => c[4].kind !== 'refund'))('%s — paying (or even) never costs the $5 fee', (_l, a, r, d) => {
-    expect(changeTotals(a, r, d).fee).toBe(0)
-  })
-
-  it('the fee never makes a refund negative (difference under $5)', () => {
-    expect(changeTotals([{ price: 60 }], [{ price: 63 }])).toMatchObject({ kind: 'refund', fee: 3, refund: 0 })
-    expect(changeTotals([{ price: 60 }], [{ price: 65 }])).toMatchObject({ kind: 'refund', fee: 5, refund: 0 })
-    expect(changeTotals([{ price: 60 }], [{ price: 65.01 }])).toMatchObject({ kind: 'refund', fee: 5, refund: 0.01 })
+  it('never refunds, whatever is taken out', () => {
+    expect(changeTotals([], [M, N])).toMatchObject({ kind: 'even', charge: 0, refund: 0, fee: 0, kept: 130 })
   })
 
   it('is exact to the cent (no float drift)', () => {
     expect(changeTotals([{ price: 0.1 }, { price: 0.2 }], [], 0).charge).toBe(0.3)
-    expect(changeTotals([], [{ price: 70.1 }, { price: 60.2 }]).refund).toBe(125.3)
+    expect(changeTotals([], [{ price: 70.1 }, { price: 60.2 }]).kept).toBe(130.3)
   })
 
   it('an empty edit is even and moves no money', () => {
-    expect(changeTotals([], [], 0)).toMatchObject({ kind: 'even', charge: 0, fee: 0, refund: 0 })
+    expect(changeTotals([], [], 0)).toMatchObject({ kind: 'even', charge: 0, fee: 0, refund: 0, kept: 0 })
   })
+})
 
-  it('removing everyone (registrant included) matches a full cancellation', () => {
-    const viaChange = changeTotals([], [M, M, N])
-    expect({ fee: viaChange.fee, refund: viaChange.refund }).toEqual({ fee: refundFor(190).fee, refund: refundFor(190).refund })
+describe('replacementsOk — paid guests are replaced, never just removed', () => {
+  it.each([
+    [0, 0, true], [1, 0, true], [1, 1, true], [3, 1, true], [2, 2, true],
+    [0, 1, false], [1, 2, false],
+  ])('added %i, replaced %i → %s', (added, removed, ok) => {
+    expect(replacementsOk(added, removed)).toBe(ok)
   })
 })
 
@@ -125,16 +112,6 @@ describe('allocateRefund — where the refund comes from', () => {
         expect(o.amount + o.fee).toBeLessThanOrEqual(o.gross)
         expect(o.amount).toBeGreaterThanOrEqual(0)
       }
-    }
-  })
-
-  it('matches changeTotals for every refund permutation (single order)', () => {
-    for (const [, added, removed, donation, exp] of CASES.filter(c => c[4].kind === 'refund')) {
-      const t = changeTotals(added, removed, donation)
-      const gross = removed.reduce((s, a) => s + a.price, 0)
-      const [o] = allocateRefund([{ orderId: 'root', gross }], t.creditUsed)
-      expect(o.amount).toBe(exp.refund)
-      expect(o.fee).toBe(exp.fee)
     }
   })
 })

@@ -1,6 +1,6 @@
 'use client'
 
-import { Plus, Trash2, Undo2 } from 'lucide-react'
+import { Plus, Repeat, Trash2, Undo2 } from 'lucide-react'
 import { GALA_LIMITS, type MemberCheck } from '@/lib/gala-shared'
 import type { CartForm, GuestForm } from './useGalaCart'
 import { Card, Field, LookupLink, inputCls } from './fields'
@@ -40,9 +40,16 @@ export function GuestsSection(props: {
 }) {
   const { t, form, update, maxGuests, checks, isTopUp, paidGuests = [], canAdd = true, signedIn = false } = props
   const removing = new Set(form.removeGuests)
-  const toggleRemove = (key: string) => update({
-    removeGuests: removing.has(key) ? form.removeGuests.filter(k => k !== key) : [...form.removeGuests, key],
-  })
+  // No refunds (12-07): a paid guest can only be REPLACED. Marking one for a
+  // change opens a blank row for the new guest; the server refuses an edit
+  // with more replaced guests than added ones.
+  const toggleRemove = (key: string) => {
+    if (removing.has(key)) { update({ removeGuests: form.removeGuests.filter(k => k !== key) }); return }
+    const removeGuests = [...form.removeGuests, key]
+    const guests = form.guests.length < removeGuests.length ? [...form.guests, { ...BLANK }] : form.guests
+    update({ removeGuests, guests })
+  }
+  const short = isTopUp && form.removeGuests.length > form.guests.length
   const setGuest = (i: number, patch: Partial<GuestForm>) =>
     update({ guests: form.guests.map((g, j) => (j === i ? { ...g, ...patch } : g)) })
   const remove = (i: number) => update({ guests: form.guests.filter((_, j) => j !== i) })
@@ -58,21 +65,31 @@ export function GuestsSection(props: {
               const gone = removing.has(p.key)
               return (
                 <li key={p.key} className={`flex items-center justify-between rounded-xl border px-3 py-2 text-sm
-                    ${gone ? 'border-red-200 bg-red-50' : 'border-lantern-line'}`}>
+                    ${gone ? 'border-amber-200 bg-amber-50' : 'border-lantern-line'}`}>
                   <span className={gone ? 'line-through text-lantern-ink-soft' : ''}>
                     {p.firstName} {p.lastName} · {p.priceType === 'member' ? t('member', '会员') : t('non-member', '非会员')} ${p.price}
                   </span>
                   <button type="button" onClick={() => toggleRemove(p.key)}
-                    className={`inline-flex items-center gap-1 text-xs font-medium ${gone ? 'text-lantern-ink' : 'text-red-700'}`}>
-                    {gone ? <><Undo2 className="h-3.5 w-3.5" />{t('Keep', '保留')}</> : <><Trash2 className="h-3.5 w-3.5" />{t('Remove', '删除')}</>}
+                    disabled={!gone && !canAdd}
+                    className={`inline-flex items-center gap-1 text-xs font-medium disabled:opacity-40 ${gone ? 'text-lantern-ink' : 'text-brand-crimson'}`}>
+                    {gone ? <><Undo2 className="h-3.5 w-3.5" />{t('Keep', '保留')}</> : <><Repeat className="h-3.5 w-3.5" />{t('Change', '更换')}</>}
                   </button>
                 </li>
               )
             })}
           </ul>
+          <p className="mt-2 text-xs text-lantern-ink-soft">
+            {t('Paid guests can’t be removed — we don’t issue refunds — but you can change a guest to someone else below.',
+               '已付款的来宾不能删除（本活动不接受退款），但可以在下方更换为其他人。')}
+          </p>
+          {short && (
+            <p className="mt-2 text-xs text-red-700">
+              {t('Add one new guest for each guest you change.', '每更换一位来宾，请在下方添加一位新来宾。')}
+            </p>
+          )}
         </div>
       )}
-      {isTopUp && <h3 className="text-sm font-semibold text-lantern-ink mb-2">{t('Add guests', '追加来宾')}</h3>}
+      {isTopUp && <h3 className="text-sm font-semibold text-lantern-ink mb-2">{t('New guests', '新来宾')}</h3>}
       <p className="text-sm text-lantern-ink-soft mb-4">
         {t(`Club members pay the member price when their member ID matches their last name. Add an email and we’ll send that guest their own confirmation (members without one get it at the address on file). Up to ${maxGuests} more.`,
            `会员需填写会员号（与姓氏核对）方可享会员价。填写邮箱的来宾会收到自己的报名确认（会员未填则发到会员档案邮箱）。最多还可添加 ${maxGuests} 位。`)}

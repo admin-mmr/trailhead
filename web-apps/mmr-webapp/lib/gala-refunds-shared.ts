@@ -6,6 +6,9 @@
 
 import { toCents } from './gala-shared'
 
+/** Off since 12-07: the club keeps a $0 Stripe balance, so there is nothing to refund from. Paid guests can only be replaced. */
+export const GALA_REFUNDS_ENABLED = false
+
 /** Flat processing fee kept from every refund, whatever its size. */
 export const GALA_REFUND_FEE = 5
 
@@ -31,6 +34,8 @@ export interface GalaCancelResult {
   /** 'none' when the tickets were worth no more than the fee */
   status:  GalaRefundStatus
   all:     boolean
+  /** a guest change worth less than before: the difference kept as a donation (no refunds) */
+  kept?:   number
 }
 
 /**
@@ -77,20 +82,23 @@ export function allocateRefund(
 }
 
 /**
- * One edit to a PAID registration: guests added and guests removed together,
- * settled as a single difference (decided 12-04).
- *   net > 0  → 'pay':    card charge of the difference (+ donation), NO fee;
- *                         the removals take effect when the payment confirms
- *   net = 0  → 'even':   a swap; nothing charged, no fee (a donation alone is still charged → 'pay')
- *   net < 0  → 'refund': difference minus GALA_REFUND_FEE back to the card
- *                         (never below 0); no donation allowed in this edit
- * `creditUsed` is the part of the removed tickets' value that pays for the
+ * One edit to a PAID registration: guests added and guests REPLACED together,
+ * settled as a single difference. NO REFUNDS (decided 12-07 — the club keeps a
+ * $0 Stripe balance, so there is nothing to refund from):
+ *   net > 0  → 'pay':  card charge of the difference (+ donation), no fee;
+ *                      the replaced guests leave when the payment confirms
+ *   net ≤ 0  → 'even': nothing charged (a donation alone is still charged → 'pay').
+ *                      A negative difference is `kept` by the club as a donation.
+ * `creditUsed` is the part of the replaced tickets' value that pays for the
  * added guests — what the added guests' order records instead of card money.
+ * `refund` and `fee` are always 0; kept for older callers and history views.
  */
 export interface ChangeTotals {
-  kind: 'pay' | 'even' | 'refund'
+  kind: 'pay' | 'even'
   addTotal: number; removeTotal: number; donation: number
   creditUsed: number; charge: number; fee: number; refund: number
+  /** replaced-ticket value not used by the added guests — kept as a donation, never refunded */
+  kept: number
 }
 
 export function changeTotals(
@@ -101,12 +109,12 @@ export function changeTotals(
   const don = toCents(Math.max(0, donation || 0))
   const net = add - rem
   const creditUsed = Math.min(add, rem)
-  if (net < 0) {
-    const fee = Math.min(-net, toCents(GALA_REFUND_FEE))
-    return { kind: 'refund', addTotal: add / 100, removeTotal: rem / 100, donation: don / 100,
-             creditUsed: creditUsed / 100, charge: 0, fee: fee / 100, refund: (-net - fee) / 100 }
-  }
-  const charge = net + don
+  const charge = Math.max(0, net) + don
   return { kind: charge > 0 ? 'pay' : 'even', addTotal: add / 100, removeTotal: rem / 100, donation: don / 100,
-           creditUsed: creditUsed / 100, charge: charge / 100, fee: 0, refund: 0 }
+           creditUsed: creditUsed / 100, charge: charge / 100, fee: 0, refund: 0, kept: Math.max(0, -net) / 100 }
+}
+
+/** Guests can be REPLACED, not removed: an edit may take out at most as many guests as it adds. */
+export function replacementsOk(addedCount: number, removedCount: number): boolean {
+  return removedCount <= addedCount
 }
