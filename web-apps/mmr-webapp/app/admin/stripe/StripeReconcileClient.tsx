@@ -7,6 +7,7 @@ import type { ReconReport } from '@/lib/stripe-reconcile-shared'
 import { SummaryTiles, CategoryTable } from './_components/Summary'
 import { IssuesCard } from './_components/IssuesCard'
 import { TxnTable } from './_components/TxnTable'
+import { PayoutsCard } from './_components/PayoutsCard'
 
 /** Today in New York as YYYY-MM-DD. */
 function nyToday(): string {
@@ -89,6 +90,7 @@ export default function StripeReconcileClient() {
             <SummaryTiles t={t} r={report} />
             <IssuesCard t={t} r={report} />
             <CategoryTable t={t} r={report} />
+            <PayoutsCard t={t} r={report} />
             <TxnTable t={t} r={report} />
           </>
         )}
