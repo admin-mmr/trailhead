@@ -22,7 +22,7 @@ const get = GET as unknown as (req: unknown) => Promise<Res>
 const req = (qs: string) => ({ url: 'http://x/api/admin/stripe/reconcile', nextUrl: { searchParams: new URLSearchParams(qs) } })
 const empty = {
   from: '2026-12-01', to: '2026-12-07', mode: 'live', rows: [], payments: { count: 0, grossCents: 0, feeCents: 0, netCents: 0 },
-  refunds: { count: 0, grossCents: 0, feeCents: 0, netCents: 0 }, byCategory: [], otherByType: [], missingInStripe: [], issueCount: 0,
+  refunds: { count: 0, grossCents: 0, feeCents: 0, netCents: 0 }, byCategory: [], otherByType: [], missingInStripe: [], payouts: [], issueCount: 0,
 }
 
 beforeEach(() => {
@@ -62,4 +62,10 @@ it('passes a range error from the builder through as 400', async () => {
   ;(buildReconciliation as jest.Mock).mockRejectedValue(Object.assign(new Error('Range is limited to 400 days'), { status: 400 }))
   const res = await get(req('from=2020-01-01&to=2026-12-07'))
   expect(res).toMatchObject({ status: 400, body: { error: 'Range is limited to 400 days' } })
+})
+
+it('serves the payouts CSV', async () => {
+  const res = await get(req('from=2026-12-01&to=2026-12-07&format=payouts-csv'))
+  expect(res.headers?.['Content-Disposition']).toContain('stripe-payouts-2026-12-01-to-2026-12-07.csv')
+  expect(String(res.body)).toMatch(/^payout_id,/)
 })
