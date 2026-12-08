@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { useLang } from '@/lib/i18n/context'
 import { Save, Loader2 } from 'lucide-react'
 import type { Member } from '@/types'
+import DistrictSelect from '@/components/member/DistrictSelect'
 
 export default function ProfilePage() {
   const { lang } = useLang()
@@ -129,7 +130,6 @@ export default function ProfilePage() {
           { key: 'lastName',       labelEn: 'Last Name',          labelZh: '姓',          type: 'text',   ph: 'Smith' },
           { key: 'phone',          labelEn: 'Phone',              labelZh: '电话',        type: 'tel',    ph: '+1 (212) 555-0000' },
           { key: 'wechatId',       labelEn: 'WeChat ID',          labelZh: '微信号',      type: 'text',   ph: 'wechat_id' },
-          { key: 'district',       labelEn: 'District / Borough', labelZh: '地区',        type: 'text',   ph: 'Manhattan' },
           { key: 'yearBorn',       labelEn: 'Year of Birth',      labelZh: '出生年份',    type: 'number', ph: '1990' },
           { key: 'nyrrRunnerName', labelEn: 'NYRR Runner Name',   labelZh: 'NYRR 跑者姓名', type: 'text', ph: 'John Smith' },
         ] as { key: keyof typeof form; labelEn: string; labelZh: string; type: string; ph: string }[]).map(f => (
@@ -160,6 +160,19 @@ export default function ProfilePage() {
             )}
           </div>
         ))}
+
+        {/* District — fixed list (lib/districts.ts) */}
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-1.5">
+            {lang === 'zh' ? '地区' : 'District / Borough'}
+          </label>
+          <DistrictSelect
+            lang={lang}
+            className="input-field"
+            value={form.district}
+            onChange={v => setForm(prev => ({ ...prev, district: v }))}
+          />
+        </div>
 
         {/* Gender — select */}
         <div>

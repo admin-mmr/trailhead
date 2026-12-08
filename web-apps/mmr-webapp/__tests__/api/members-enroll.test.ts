@@ -104,6 +104,12 @@ describe('POST /api/members/enroll — happy path', () => {
     })
   })
 
+  it('rejects a district that is not on the list (no free text)', async () => {
+    const res = await post(makeReq({ ...validBody, district: 'NYC' }))
+    expect(res.status).toBe(400)
+    expect(mockFindOrCreate).not.toHaveBeenCalled()
+  })
+
   it('sheets sync failure is non-fatal (still 200)', async () => {
     mockSyncMember.mockRejectedValue(new Error('Sheets API down'))
     const res = await post(makeReq(validBody))

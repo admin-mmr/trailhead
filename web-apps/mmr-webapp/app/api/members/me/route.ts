@@ -3,6 +3,7 @@ import { requireSession } from '@/lib/auth/session'
 import { getMemberById, updateMemberProfile } from '@/lib/db/members'
 import { countFamilyMembers } from '@/lib/db/family-size'
 import { z } from 'zod'
+import { districtSchema } from '@/lib/districts'
 
 export async function GET() {
   try {
@@ -24,7 +25,7 @@ const patchSchema = z.object({
   lastName:       z.string().optional(),
   phone:          z.string().optional(),
   wechatId:       z.string().optional(),
-  district:       z.string().optional(),
+  district:       districtSchema,
   gender:         z.string().optional(),
   yearBorn:       z.number().int().min(1900).max(new Date().getFullYear()).optional(),
   nyrrRunnerName: z.string().optional(),
