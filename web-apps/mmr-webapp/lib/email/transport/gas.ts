@@ -52,7 +52,25 @@ async function send(message: OutboundEmail): Promise<DeliveryResult> {
       `GAS webhook failed: ${response.status} ${response.statusText} - ${errorText}`,
     )
   }
-  return { provider: 'gas', messageId: null }
+  // Apps Script answers HTTP 200 even when GmailApp.sendEmail threw — the
+  // failure is only in the body: {"ok":false,"error":"..."}. Checking the status
+  // alone logged those as 'sent' (found 12-08: a member-ID email logged sent,
+  // never arrived). A body we can't parse is accepted as before.
+  const body = await readJson(response)
+  if (body && body.ok === false) {
+    throw new Error(`GAS email_send failed: ${String(body.error ?? 'unknown error').slice(0, 500)}`)
+  }
+  return { provider: 'gas', messageId: typeof body?.email_id === 'string' ? body.email_id : null }
+}
+
+async function readJson(response: Response): Promise<Record<string, unknown> | null> {
+  try {
+    const text = typeof response.text === 'function' ? await response.text() : ''
+    const parsed = text ? JSON.parse(text) : null
+    return parsed && typeof parsed === 'object' ? parsed as Record<string, unknown> : null
+  } catch {
+    return null
+  }
 }
 
 export const gasTransport: EmailTransport = { provider: 'gas', send }

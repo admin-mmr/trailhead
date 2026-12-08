@@ -138,3 +138,12 @@ describe('plumbing', () => {
     expect(lapsed).toContain('/join')
   })
 })
+
+describe('send failure', () => {
+  it('a failed send is reported as send_failed, not success', async () => {
+    mockDb()
+    ;(sendEmail as jest.Mock).mockRejectedValueOnce(new Error('GAS email_send failed: quota'))
+    expect(await emailMemberLookup({ kind: 'name', first: 'Wei', last: 'Chen' }, lookupRef('A0127')))
+      .toEqual({ ok: false, code: 'send_failed' })
+  })
+})

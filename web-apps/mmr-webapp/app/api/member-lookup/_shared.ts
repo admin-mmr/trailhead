@@ -8,6 +8,7 @@ const MESSAGES = {
   bad_request:    { en: 'Invalid request.', zh: '请求无效。' },
   rate_limited:   { en: 'Too many searches — please wait a few minutes and try again.', zh: '查询次数过多，请稍等几分钟再试。' },
   not_found:      { en: 'That record could not be found — please search again.', zh: '找不到该记录，请重新查询。' },
+  send_failed:    { en: 'We could not send the email right now. Please try again later or write to admin@mmrunners.org.', zh: '邮件暂时发送失败，请稍后再试或联系 admin@mmrunners.org。' },
   no_email:       { en: 'There is no email on file for this member. Please write to admin@mmrunners.org.', zh: '该会员没有登记邮箱，请联系 admin@mmrunners.org。' },
 } as const
 export type LookupErrorCode = keyof typeof MESSAGES
