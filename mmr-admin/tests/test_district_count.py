@@ -44,11 +44,13 @@ class TestDistrictCountPage:
         assert 'lifetime 1' in html
 
     def test_district_is_bound_param_not_interpolated(self, client, mock_query):
-        mock_query.return_value = _BROOKLYN
+        mock_query.side_effect = [_BROOKLYN, []]
         client.get("/district/Brooklyn' OR '1'='1")
-        sql, params = mock_query.call_args[0]
-        assert 'Brooklyn' not in sql
-        assert params == ("Brooklyn' OR '1'='1",)
+        (count_sql, count_params), (list_sql, list_params) = (
+            c[0] for c in mock_query.call_args_list)
+        assert 'Brooklyn' not in count_sql and 'Brooklyn' not in list_sql
+        assert count_params == ("Brooklyn' OR '1'='1",)
+        assert list_params == ("Brooklyn' OR '1'='1", 'active')
 
     def test_district_is_html_escaped(self, client, mock_query):
         mock_query.return_value = [{'Status': 'active', 'n': 1}]
@@ -75,6 +77,53 @@ class TestDistrictCountPage:
     def test_unknown_district_is_404(self, client, mock_query):
         mock_query.return_value = []
         assert client.get('/district/Atlantis').status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Member roster table under the count
+# ---------------------------------------------------------------------------
+
+_ROSTER = [
+    {'MemberID': 'A0101', 'FirstName': 'Ann', 'LastName': 'Lee', 'Type': 'Individual',
+     'Expiration': '2027-03-31', 'Email': 'ann@example.com',
+     'PhoneNumber': '555-0101', 'WeChatID': None},
+    {'MemberID': 'A0102', 'FirstName': 'Bo', 'LastName': 'Wu', 'Type': 'Family',
+     'Expiration': '2027-03-31', 'Email': '', 'PhoneNumber': None, 'WeChatID': 'bowu'},
+]
+
+
+class TestDistrictRoster:
+    def test_active_lists_active_members(self, client, mock_query):
+        mock_query.side_effect = [_BROOKLYN, _ROSTER]
+        html = client.get('/district/Brooklyn').get_data(as_text=True)
+        assert '<table>' in html
+        assert 'A0101' in html and 'Ann Lee' in html and 'A0102' in html
+        assert 'href="mailto:ann@example.com"' in html
+        assert mock_query.call_args_list[1][0][1] == ('Brooklyn', 'active')
+
+    def test_inactive_queries_inactive(self, client, mock_query):
+        mock_query.side_effect = [_BROOKLYN, _ROSTER[:1]]
+        client.get('/district/Brooklyn?status=inactive')
+        assert mock_query.call_args_list[1][0][1] == ('Brooklyn', 'inactive')
+
+    def test_zero_count_skips_roster_query(self, client, mock_query):
+        mock_query.side_effect = [[{'Status': 'active', 'n': 2}]]
+        html = client.get('/district/Nassau?status=inactive').get_data(as_text=True)
+        assert mock_query.call_count == 1
+        assert 'No inactive members.' in html
+        assert '<table>' not in html
+
+    def test_missing_fields_render_dash_not_none(self, client, mock_query):
+        mock_query.side_effect = [_BROOKLYN, _ROSTER]
+        html = client.get('/district/Brooklyn').get_data(as_text=True)
+        assert 'None' not in html
+        assert 'mailto:"' not in html
+
+    def test_member_fields_are_html_escaped(self, client, mock_query):
+        evil = dict(_ROSTER[0], FirstName='<script>x</script>', Email='"><b>e')
+        mock_query.side_effect = [_BROOKLYN, [evil]]
+        html = client.get('/district/Brooklyn').get_data(as_text=True)
+        assert '<script>x' not in html and '"><b>' not in html
 
 
 # ---------------------------------------------------------------------------
