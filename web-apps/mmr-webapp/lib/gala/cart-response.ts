@@ -9,12 +9,11 @@ import {
 } from '@/lib/db/gala'
 import type { GalaCartResponse, GalaCartView } from '@/lib/gala-shared'
 
-/** The open cart as the page shows it. A removal-only edit can be confirmed while cancellations are open. */
+/** The open cart as the page shows it. */
 async function openCartView(ev: GalaEventRow, order: GalaOrderRow): Promise<GalaCartView> {
   const attendees = await getAttendees(order.orderId)
   const removals = await removalViews(order.orderId)
-  const removalOnly = removals.length > 0 && attendees.length === 0 && order.donation <= 0
-  return toCartView(order, attendees, { canPay: canPayOrder(ev, order) || (removalOnly && canCancelNow(ev)), removals })
+  return toCartView(order, attendees, { canPay: canPayOrder(ev, order), removals })
 }
 
 export async function buildCartResponse(

@@ -1,4 +1,9 @@
 /**
+ * ⚠️ Refunds are OFF since 12-07 (GALA_REFUNDS_ENABLED = false): a paid
+ * registration can't be cancelled at all. The first block pins that; the rest
+ * keep the dormant refund code tested with the flag switched on, in case it
+ * comes back.
+ *
  * Gala cancellations (decided 12-04):
  *  - refund = tickets − $5, once per cancellation, never below zero; the
  *    extra contribution is never refunded
@@ -7,6 +12,11 @@
  *  - a retry never refunds twice when Stripe already holds the refund
  */
 
+const mockFlags = { refunds: true }
+jest.mock('@/lib/gala-refunds-shared', () => {
+  const actual = jest.requireActual('@/lib/gala-refunds-shared')
+  return { ...actual, get GALA_REFUNDS_ENABLED() { return mockFlags.refunds } }
+})
 jest.mock('@/lib/db/connection', () => ({ pool: { execute: jest.fn(), getConnection: jest.fn() } }))
 jest.mock('@/lib/db/gala/cart-read', () => ({ findRegistration: jest.fn() }))
 jest.mock('@/lib/telemetry', () => ({ trackException: jest.fn() }))
@@ -55,7 +65,24 @@ const refundInserts = (c: ReturnType<typeof mockConn>) =>
 
 beforeEach(() => {
   jest.clearAllMocks()
+  mockFlags.refunds = true
   ;(findRegistration as jest.Mock).mockResolvedValue({ root: ROOT, openCart: null, paidOrders: [], expired: false })
+})
+
+describe('refunds off (decided 12-07)', () => {
+  beforeEach(() => { mockFlags.refunds = false })
+
+  it('refuses every cancellation with no_refunds before touching the DB', async () => {
+    for (const req of [{ all: true as const }, { attendees: [{ orderId: 'GALA-ROOT2222', position: 1 }] }]) {
+      await expect(cancelRegistration(EV, CALLER, req)).rejects.toMatchObject({ status: 403, code: 'no_refunds' })
+    }
+    expect(findRegistration).not.toHaveBeenCalled()
+    expect(pool.getConnection).not.toHaveBeenCalled()
+  })
+
+  it('canCancelNow is false even with a future deadline', () => {
+    expect(canCancelNow(EV, new Date('2026-12-07T12:00:00Z'))).toBe(false)
+  })
 })
 
 describe('refund math', () => {

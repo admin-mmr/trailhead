@@ -1,10 +1,10 @@
 // ============================================================
 // lib/gala/settle.ts — the "Pay" step for an edit that needs no card payment
 //
-// An edit to a paid registration that is EVEN (a swap) or ends in a REFUND is
+// An edit to a paid registration that needs no payment (a swap, or one worth
+// less — the difference is kept as a donation, no refunds since 12-07) is
 // settled at once (settleChange) instead of opening Stripe Checkout; both
-// /checkout and /test-pay call this first. Refunds go to Stripe after the DB
-// commit (lib/gala/refunds.ts); emails never throw.
+// /checkout and /test-pay call this first. Emails never throw.
 // ============================================================
 
 import { planOpenChange, settleChange, type GalaCaller, type GalaEventRow } from '@/lib/db/gala'
@@ -31,7 +31,7 @@ export async function settleIfNoPayment(ev: GalaEventRow, caller: GalaCaller): P
 
   return {
     ok: true, settled: true,
-    cancellation: { people: out.people, gross: out.gross, fee: out.fee, refund: out.refund, status, all: false },
+    cancellation: { people: out.people, gross: out.gross, fee: out.fee, refund: out.refund, status, all: false, kept: out.kept },
     ...(await buildCartResponse(ev, caller)),
   }
 }

@@ -190,6 +190,7 @@ export async function sendGalaCancellationEmail(ev: GalaEventRow, c: CancelOutco
         remaining:  c.all ? [] : await groupNames(order.orderId),
         added:      c.added ?? [],
         creditUsed: c.creditUsed ?? 0,
+        kept:       c.kept ?? 0,
         manageUrl:  galaPageUrl(ev.slug),
         testMode:   ev.isTest,
       }),

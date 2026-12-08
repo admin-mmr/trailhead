@@ -1,7 +1,7 @@
 /**
  * Editing a PAID gala registration — the server flows, with a mocked DB.
  *   saveCart      stores the removals and enforces the rules
- *   settleChange  even swap / refund: applied at once in one transaction
+ *   settleChange  even or cheaper swap: applied at once, NEVER refunded (12-07)
  *   beginCheckout pay-the-difference: card total is the difference, not the full price
  *   fulfill       the webhook books the difference and only THEN removes guests
  *   Stripe        one "difference" line item (no negative lines)
@@ -114,50 +114,36 @@ describe('settleChange (no card payment needed)', () => {
     expect(c.commit).toHaveBeenCalled()
   })
 
-  it('5. add member, remove non-member: refund $10 − $5 = $5', async () => {
+  it('member replaces a non-member: the $10 difference is kept as a donation, nothing refunded', async () => {
     ;(getAttendees as jest.Mock).mockResolvedValue([addM()])
     REMOVALS = [paidN()]
     const c = mockConn()
     const out = await settleChange(EV, CALLER)
-    expect(out).toMatchObject({ kind: 'refund', refund: 5, fee: 5, status: 'pending', creditUsed: 60 })
-    // [event, root, order, intent, kind, people, gross, fee, amount, status, …]
-    expect(refundRows(c).map(r => r.slice(2, 10))).toEqual([['GALA-ROOT2222', 'pi_root', 'change', 1, 70, 5, 5, 'pending']])
-    expect(out.pendingRefundIds).toHaveLength(1)
+    expect(out).toMatchObject({ kind: 'even', kept: 10, refund: 0, fee: 0, status: 'none', creditUsed: 60, pendingRefundIds: [] })
+    expect(statusPaid(c)).toEqual([60, 60, 'GALA-EDIT2222'])
+    expect(calls(c, /SET cancelled_at/)).toHaveLength(1)
+    expect(refundRows(c)).toHaveLength(0)
   })
 
-  it('3. remove a member only: refund $55, the edit is a $0 record', async () => {
-    REMOVALS = [paidM()]
-    const c = mockConn()
-    const out = await settleChange(EV, CALLER)
-    expect(out).toMatchObject({ kind: 'refund', refund: 55, fee: 5, added: [] })
-    expect(statusPaid(c)).toEqual([0, 0, 'GALA-EDIT2222'])
-    expect(refundRows(c).map(r => r.slice(6, 9))).toEqual([[60, 5, 55]])
-  })
-
-  it('4. remove a non-member only: refund $65', async () => {
-    REMOVALS = [paidN()]
-    mockConn()
-    expect(await settleChange(EV, CALLER)).toMatchObject({ refund: 65, fee: 5 })
-  })
-
-  it('6. remove 3 (m,n,n), add a member: refund $135 in one refund', async () => {
-    ;(getAttendees as jest.Mock).mockResolvedValue([addM()])
-    REMOVALS = [paidM('GALA-ROOT2222', 2), paidN('GALA-ROOT2222', 3), paidN('GALA-ROOT2222', 4)]
-    const c = mockConn()
-    const out = await settleChange(EV, CALLER)
-    expect(out).toMatchObject({ refund: 135, fee: 5 })
-    expect(refundRows(c).map(r => r.slice(5, 9))).toEqual([[3, 200, 5, 135]])
-    expect(calls(c, /SET cancelled_at/)).toHaveLength(3)
-  })
-
-  it('removals on two card payments + one added: each refunded only from its own payment', async () => {
-    ;(getAttendees as jest.Mock).mockResolvedValue([addM()])
+  it('2 members replace m + n across two card payments: nothing refunded from either', async () => {
+    ;(getAttendees as jest.Mock).mockResolvedValue([addM(1), addM(2)])
     REMOVALS = [paidN('GALA-ROOT2222', 3), paidM('GALA-TOPU2222', 1)]
     const c = mockConn()
     const out = await settleChange(EV, CALLER)
-    expect(out.refund).toBe(65) // 130 − 60 − 5
-    const rows = refundRows(c).map(r => [r[2], r[3], r[6], r[7], r[8]])
-    expect(rows).toEqual([['GALA-ROOT2222', 'pi_root', 70, 5, 5], ['GALA-TOPU2222', 'pi_top', 60, 0, 60]])
+    expect(out).toMatchObject({ kept: 10, refund: 0 })
+    expect(refundRows(c)).toHaveLength(0)
+  })
+
+  it.each([
+    ['remove a member only',            [],        [paidM()]],
+    ['remove 2, add 1',                 [addM()],  [paidM(), paidN()]],
+  ])('%s: refused (replace only) and writes nothing', async (_l, added, removed) => {
+    ;(getAttendees as jest.Mock).mockResolvedValue(added)
+    REMOVALS = removed as ReturnType<typeof paidM>[]
+    const c = mockConn()
+    await expect(settleChange(EV, CALLER)).rejects.toMatchObject({ code: 'replace_only' })
+    expect(calls(c, /SET cancelled_at/)).toHaveLength(0)
+    expect(c.commit).not.toHaveBeenCalled()
   })
 
   it('a change that needs payment is refused here (it goes through checkout)', async () => {
@@ -167,14 +153,6 @@ describe('settleChange (no card payment needed)', () => {
     await expect(settleChange(EV, CALLER)).rejects.toMatchObject({ code: 'needs_payment' })
     expect(statusPaid(c)).toBeUndefined()
     expect(c.rollback).toHaveBeenCalled()
-  })
-
-  it('a refund after the cancel deadline is refused and writes nothing', async () => {
-    REMOVALS = [paidM()]
-    const c = mockConn()
-    await expect(settleChange({ ...EV, cancelDeadline: PAST }, CALLER)).rejects.toMatchObject({ code: 'cancel_closed' })
-    expect(calls(c, /SET cancelled_at/)).toHaveLength(0)
-    expect(c.commit).not.toHaveBeenCalled()
   })
 
   it('an even swap is still allowed after the cancel deadline (no money moves)', async () => {
@@ -200,8 +178,8 @@ describe('settleChange (no card payment needed)', () => {
     ;(getAttendees as jest.Mock).mockResolvedValue([addM(1), addM(2)])
     REMOVALS = [paidN(), paidN('GALA-ROOT2222', 4)]
     mockConn()
-    // 2 in, 2 out at a full event: fits (and refunds the $20 difference − $5)
-    await expect(settleChange(EV, CALLER)).resolves.toMatchObject({ kind: 'refund', refund: 15 })
+    // 2 in, 2 out at a full event: fits (the $20 difference is kept, not refunded)
+    await expect(settleChange(EV, CALLER)).resolves.toMatchObject({ kind: 'even', kept: 20, refund: 0 })
     ;(getAttendees as jest.Mock).mockResolvedValue([addM(1), addM(2)])
     REMOVALS = [paidN(), paidN('GALA-ROOT2222', 4)]
     TAKEN = 251 // over capacity by one already: a net-zero edit still cannot squeeze in
@@ -216,12 +194,13 @@ describe('settleChange (no card payment needed)', () => {
     await expect(settleChange(EV, CALLER)).rejects.toMatchObject({ code: 'needs_payment' })
   })
 
-  it('test-run event: the refund is simulated, nothing queued for Stripe', async () => {
+  it('test-run event: a cheaper swap writes no refund rows either', async () => {
+    ;(getAttendees as jest.Mock).mockResolvedValue([addM()])
     REMOVALS = [paidN()]
     const c = mockConn()
     const out = await settleChange({ ...EV, isTest: true }, CALLER)
-    expect(out).toMatchObject({ status: 'simulated', pendingRefundIds: [] })
-    expect(refundRows(c)[0][9]).toBe('simulated')
+    expect(out).toMatchObject({ status: 'none', kept: 10, pendingRefundIds: [] })
+    expect(refundRows(c)).toHaveLength(0)
   })
 
   it('only a draft edit of a PAID registration can be settled', async () => {
@@ -253,8 +232,7 @@ describe('beginCheckout for an edit (pay the difference, no fee)', () => {
 
   it.each([
     ['5. even swap',                 [addM()], [paidM()]],
-    ['5. add member, remove non-member (refund)', [addM()], [paidN()]],
-    ['3. remove only',               [],       [paidM()]],
+    ['5. member replaces non-member (difference kept)', [addM()], [paidN()]],
   ])('%s needs no payment → refused here, settled instead', async (_l, added, removed) => {
     ;(getAttendees as jest.Mock).mockResolvedValue(added)
     REMOVALS = removed as ReturnType<typeof paidM>[]
@@ -356,10 +334,9 @@ describe('saveCart for an edit', () => {
     expect(calls(c, /INSERT INTO gala_attendees/)).toHaveLength(1)
   })
 
-  it('refuses a contribution in an edit that ends in a refund', async () => {
+  it('allows a contribution with a cheaper swap (the difference is kept, no refund to net against)', async () => {
     mockConn()
-    await expect(saveCart(EV, CALLER, input({ guests: [guestM], removeGuests: [rm(3)], donation: 20 })))
-      .rejects.toMatchObject({ code: 'donation_with_refund' })
+    await expect(saveCart(EV, CALLER, input({ guests: [guestM], removeGuests: [rm(3)], donation: 20 }))).resolves.toBeDefined()
   })
 
   it('allows a contribution with a pay-the-difference edit', async () => {
@@ -367,23 +344,18 @@ describe('saveCart for an edit', () => {
     await expect(saveCart(EV, CALLER, input({ guests: [guestN], removeGuests: [rm(2)], donation: 20 }))).resolves.toBeDefined()
   })
 
-  it('refuses a refund edit after the cancel deadline, but allows an even swap', async () => {
+  it('a cheaper swap is allowed with cancellations off — nothing is refunded', async () => {
     mockConn()
-    const closed = { ...EV, cancelDeadline: PAST }
-    await expect(saveCart(closed, CALLER, input({ guests: [guestM], removeGuests: [rm(3)] }))).rejects.toMatchObject({ code: 'cancel_closed' })
-    await expect(saveCart(closed, CALLER, input({ guests: [guestN], removeGuests: [rm(3)] }))).resolves.toBeDefined()
+    await expect(saveCart({ ...EV, cancelDeadline: null }, CALLER, input({ guests: [guestM], removeGuests: [rm(3)] }))).resolves.toBeDefined()
   })
 
-  it('remove-only is allowed after registration closed while cancellations are open', async () => {
-    mockConn()
-    const out = await saveCart({ ...EV, closesAt: PAST }, CALLER, input({ removeGuests: [rm(2)] }))
-    expect(out.cart.canPay).toBe(true)
-  })
-
-  it('remove-only with cancellations off is refused', async () => {
-    mockConn()
-    await expect(saveCart({ ...EV, cancelDeadline: null }, CALLER, input({ removeGuests: [rm(2)] })))
-      .rejects.toMatchObject({ code: 'cancel_closed' })
+  it.each([
+    ['remove-only',             { removeGuests: [rm(2)] }],
+    ['remove 2, add 1',         { guests: [{ firstName: 'New', lastName: 'Guest', memberId: null }], removeGuests: [rm(2), rm(3)] }],
+  ])('%s is refused — paid guests can only be replaced', async (_l, p) => {
+    const c = mockConn()
+    await expect(saveCart(EV, CALLER, input(p as Partial<CartInput>))).rejects.toMatchObject({ code: 'replace_only' })
+    expect(c.beginTransaction).not.toHaveBeenCalled()
   })
 
   it.each([

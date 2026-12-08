@@ -96,11 +96,8 @@ export function ControlsCard(props: { t: T; lang: string; ev: AdminEvent; busy: 
           )}
         </div>
         <span className="block text-xs text-lantern-ink-soft mt-1">
-          {ev.cancelDeadline
-            ? t(`On until ${formatNY(ev.cancelDeadline, 'en')}. Paid registrants can cancel or remove guests; the card is refunded tickets − $5, the extra contribution is kept.`,
-                `开放至 ${formatNY(ev.cancelDeadline, 'zh')}。已付款者可取消报名或删除来宾；退款为门票 − $5，额外捐款不退。`)
-            : t('Off — nobody can cancel. Set a date to allow cancellations with refund (tickets − $5).',
-                '未开放——任何人都不能取消。设置日期后可取消并退款（门票 − $5）。')}
+          {t('Refunds are turned off (decided 12-07, GALA_REFUNDS_ENABLED in lib/gala-refunds-shared.ts) — this date has no effect. Paid registrants can only add or replace guests; a cheaper swap keeps the difference as a donation.',
+             '已关闭退款（12-07 决定，见 lib/gala-refunds-shared.ts 的 GALA_REFUNDS_ENABLED），此日期不起作用。已付款者只能追加或更换来宾；更换后金额变少的差额作为捐款，不退。')}
         </span>
       </label>
 

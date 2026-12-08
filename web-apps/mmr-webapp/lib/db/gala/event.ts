@@ -5,7 +5,7 @@
 import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise'
 import { pool } from '@/lib/db/connection'
 import { isSafeHttpUrl } from '@/lib/safe-url'
-import type { GalaEventPublic } from '@/lib/gala-shared'
+import { GALA_REFUNDS_ENABLED, type GalaEventPublic } from '@/lib/gala-shared'
 import { GalaError, type GalaEventRow } from './types'
 
 type Queryable = Pool | PoolConnection
@@ -115,10 +115,10 @@ export function canPayOrder(
 /**
  * May a PAID registration be cancelled (or guests removed) right now? Only
  * when an admin has set a cancel deadline, before it, and never after the
- * event day.
+ * event day. Always false while refunds are off (GALA_REFUNDS_ENABLED, 12-07).
  */
 export function canCancelNow(ev: GalaEventRow, now: Date = new Date()): boolean {
-  if (!ev.cancelDeadline || ev.status === 'draft') return false
+  if (!GALA_REFUNDS_ENABLED || !ev.cancelDeadline || ev.status === 'draft') return false
   return now.getTime() < Date.parse(ev.cancelDeadline) && todayNY(now) <= ev.eventDate
 }
 
