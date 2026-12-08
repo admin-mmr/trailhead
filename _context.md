@@ -1,6 +1,6 @@
-### 12-07 21:35 UTC — District page lists the members behind the count
-Changed: `mmr-admin/api_district_count.py` `/district/<name>?status=active|inactive` now renders a roster table (ID, name, type, expiration, email, phone, WeChat) under the number; second query only runs when the count > 0; 5 new tests.
-Status: 168 district tests green; Brooklyn inactive rendered vs prod (read-only, 3 rows = count). Next: merge near-duplicate District spellings (NJ, Nassau, Great Neck Long Island…).
+### 12-07 22:00 UTC — District page: member roster + district dropdown
+Changed: `mmr-admin/api_district_count.py` `/district/<name>?status=active|inactive` renders a roster table under the number + a district dropdown (counts per status, biggest first); new `GET /district[?name=]` picker/redirect; lookup now case-insensitive via one all-districts query.
+Status: full mmr-admin pytest 1664 green; all views rendered vs prod (read-only). PR #73. Next: merge near-duplicate District spellings (NJ, Nassau, Great Neck Long Island…).
 
 ### 12-06 UTC — Find my member ID page, gala lookup link + guest autocomplete, event status in portal
 Changed: public `/member-lookup` (masked results, "Email me" sends full ID to the address on file, `member_id_lookup` email, 10-min cooldown); gala form "Look it up" link + signed-in guest member picker; `searchMembers` multi-word + district; `/portal/registrations` lists open events not yet registered; dashboard cards show registered/guest/waitlist/unpaid.
