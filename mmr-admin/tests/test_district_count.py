@@ -9,9 +9,11 @@ Run:
 from unittest.mock import patch
 
 _BROOKLYN = [
-    {'Status': 'active', 'n': 31},
-    {'Status': 'inactive', 'n': 3},
-    {'Status': 'lifetime', 'n': 1},
+    {'District': 'Brooklyn', 'Status': 'active', 'n': 31},
+    {'District': 'Brooklyn', 'Status': 'inactive', 'n': 3},
+    {'District': 'Brooklyn', 'Status': 'lifetime', 'n': 1},
+    {'District': 'Queens', 'Status': 'active', 'n': 78},
+    {'District': 'Queens', 'Status': 'inactive', 'n': 20},
 ]
 
 
@@ -44,27 +46,26 @@ class TestDistrictCountPage:
         assert 'lifetime 1' in html
 
     def test_district_is_bound_param_not_interpolated(self, client, mock_query):
-        mock_query.side_effect = [_BROOKLYN, []]
-        client.get("/district/Brooklyn' OR '1'='1")
-        (count_sql, count_params), (list_sql, list_params) = (
-            c[0] for c in mock_query.call_args_list)
-        assert 'Brooklyn' not in count_sql and 'Brooklyn' not in list_sql
-        assert count_params == ("Brooklyn' OR '1'='1",)
-        assert list_params == ("Brooklyn' OR '1'='1", 'active')
+        evil = "Brooklyn' OR '1'='1"
+        mock_query.side_effect = [[{'District': evil, 'Status': 'active', 'n': 1}], []]
+        client.get(f"/district/{evil}")
+        count_call, list_call = mock_query.call_args_list
+        assert 'Brooklyn' not in count_call[0][0] and 'Brooklyn' not in list_call[0][0]
+        assert list_call[0][1] == (evil, 'active')
 
     def test_district_is_html_escaped(self, client, mock_query):
-        mock_query.return_value = [{'Status': 'active', 'n': 1}]
+        mock_query.return_value = [{'District': '<img src=x onerror=alert(1)>', 'Status': 'active', 'n': 1}]
         html = client.get('/district/<img src=x onerror=alert(1)>').get_data(as_text=True)
         assert '<img' not in html
         assert '&lt;img src=x onerror=alert(1)&gt;' in html
 
     def test_toggle_links_url_encode_district(self, client, mock_query):
-        mock_query.return_value = [{'Status': 'active', 'n': 29}]
+        mock_query.return_value = [{'District': 'New Jersey (excl. JC)', 'Status': 'active', 'n': 29}]
         html = client.get('/district/New Jersey (excl. JC)').get_data(as_text=True)
         assert 'href="/district/New%20Jersey%20%28excl.%20JC%29?status=inactive"' in html
 
     def test_missing_status_shows_zero(self, client, mock_query):
-        mock_query.return_value = [{'Status': 'active', 'n': 2}]
+        mock_query.return_value = [{'District': 'Nassau', 'Status': 'active', 'n': 2}]
         html = client.get('/district/Nassau?status=inactive').get_data(as_text=True)
         assert '<div class="num">0</div>' in html
 
@@ -77,6 +78,57 @@ class TestDistrictCountPage:
     def test_unknown_district_is_404(self, client, mock_query):
         mock_query.return_value = []
         assert client.get('/district/Atlantis').status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# District dropdown
+# ---------------------------------------------------------------------------
+
+class TestDistrictSelector:
+    def test_dropdown_lists_every_district_with_current_selected(self, client, mock_query):
+        mock_query.side_effect = [_BROOKLYN, []]
+        html = client.get('/district/Brooklyn').get_data(as_text=True)
+        assert '<option value="Brooklyn" selected>Brooklyn (31)</option>' in html
+        assert '<option value="Queens">Queens (78)</option>' in html
+        # biggest first, by the status being shown
+        assert html.index('Queens (78)') < html.index('Brooklyn (31)')
+        assert '<input type="hidden" name="status" value="active">' in html
+
+    def test_dropdown_counts_follow_status(self, client, mock_query):
+        mock_query.side_effect = [_BROOKLYN, []]
+        html = client.get('/district/Brooklyn?status=inactive').get_data(as_text=True)
+        assert 'Brooklyn (3)' in html and 'Queens (20)' in html
+        assert 'name="status" value="inactive"' in html
+
+    def test_picker_redirects_to_path_url(self, client, mock_query):
+        r = client.get('/district?name=New Jersey (excl. JC)&status=inactive')
+        assert r.status_code == 302
+        assert r.headers['Location'].endswith(
+            '/district/New%20Jersey%20%28excl.%20JC%29?status=inactive')
+        mock_query.assert_not_called()
+
+    def test_picker_bad_status_falls_back_to_active(self, client, mock_query):
+        r = client.get('/district?name=Queens&status=<x>')
+        assert r.headers['Location'].endswith('/district/Queens?status=active')
+
+    def test_picker_without_name_shows_dropdown(self, client, mock_query):
+        mock_query.return_value = _BROOKLYN
+        r = client.get('/district')
+        assert r.status_code == 200
+        html = r.get_data(as_text=True)
+        assert 'Choose a district' in html and 'Queens (78)' in html
+
+    def test_lookup_is_case_insensitive(self, client, mock_query):
+        mock_query.side_effect = [_BROOKLYN, []]
+        html = client.get('/district/brooklyn').get_data(as_text=True)
+        assert '<div class="num">31</div>' in html
+        assert 'District: Brooklyn' in html
+
+    def test_unknown_district_404_still_offers_dropdown(self, client, mock_query):
+        mock_query.return_value = _BROOKLYN
+        r = client.get('/district/Atlantis')
+        assert r.status_code == 404
+        assert 'Queens (78)' in r.get_data(as_text=True)
 
 
 # ---------------------------------------------------------------------------
@@ -107,7 +159,7 @@ class TestDistrictRoster:
         assert mock_query.call_args_list[1][0][1] == ('Brooklyn', 'inactive')
 
     def test_zero_count_skips_roster_query(self, client, mock_query):
-        mock_query.side_effect = [[{'Status': 'active', 'n': 2}]]
+        mock_query.side_effect = [[{'District': 'Nassau', 'Status': 'active', 'n': 2}]]
         html = client.get('/district/Nassau?status=inactive').get_data(as_text=True)
         assert mock_query.call_count == 1
         assert 'No inactive members.' in html

@@ -1,45 +1,28 @@
 'use client'
 
-import { refundFor, type GalaCancelRequest, type GalaEventPublic, type GalaPaidOrderView, type GalaRefundView } from '@/lib/gala-shared'
+import type { GalaPaidOrderView, GalaRefundView } from '@/lib/gala-shared'
 import { formatNY } from '@/lib/gala-time'
 import { Card, money } from './fields'
 
 type T = (en: string, zh: string) => string
 
 /**
- * Paid registration: cancel EVERYTHING (refund = tickets − $5, the extra
- * contribution is kept), plus the history of refunds. Removing some guests is
- * done in the "Change guests" form, where it nets against any guests added.
+ * Paid registration: the no-refund note (decided 12-07 — nothing can be
+ * cancelled, guests can only be replaced in "Change guests"), plus the history
+ * of any refunds made before that.
  */
 export function CancelPanel(props: {
-  t: T; lang: string; ev: GalaEventPublic; orders: GalaPaidOrderView[]; refunds: GalaRefundView[]
-  busy: boolean; onCancel: (req: GalaCancelRequest) => Promise<void>
+  t: T; lang: string; orders: GalaPaidOrderView[]; refunds: GalaRefundView[]
 }) {
-  const { t, lang, ev, orders, refunds, busy, onCancel } = props
-  if (!orders.length || (!ev.canCancel && !refunds.length)) return null
-
-  const people = orders.flatMap(o => o.attendees)
-  const whole = refundFor(people.reduce((s, a) => s + a.price, 0))
-  const cancelAll = async () => {
-    const ok = window.confirm(t(
-      `Cancel the WHOLE registration (${people.length} people)? Refund ${money(whole.refund)} (tickets ${money(whole.gross)} − ${money(whole.fee)} fee); any extra contribution is kept. This can't be undone.`,
-      `取消整个报名（共 ${people.length} 人）？退款 ${money(whole.refund)}（门票 ${money(whole.gross)} − 手续费 ${money(whole.fee)}），额外捐款不退。此操作无法撤销。`))
-    if (ok) await onCancel({ all: true })
-  }
+  const { t, lang, orders, refunds } = props
+  if (!orders.length) return null
 
   return (
     <Card>
-      {ev.canCancel && ev.cancelDeadline && people.length > 0 && (
-        <>
-          <p className="text-sm text-lantern-ink-soft mb-2">
-            {t(`Until ${formatNY(ev.cancelDeadline, 'en')} you can remove guests (use “Change guests”) or cancel. A refund is the ticket difference minus a ${money(5)} processing fee; any extra contribution is kept as a donation.`,
-               `${formatNY(ev.cancelDeadline, 'zh')} 前可删除来宾（点“修改来宾”）或取消报名。退款为门票差额减去 ${money(5)} 手续费；额外捐款不退，作为对俱乐部的捐赠。`)}
-          </p>
-          <button type="button" onClick={cancelAll} disabled={busy} className="text-sm text-red-700 underline disabled:opacity-40">
-            {t(`Cancel the whole registration (refund ${money(whole.refund)})`, `取消整个报名（退款 ${money(whole.refund)}）`)}
-          </button>
-        </>
-      )}
+      <p className="text-sm text-lantern-ink-soft">
+        {t('We don’t issue refunds, so a paid registration can’t be cancelled. You can still add guests or change a guest to someone else (“Change guests”).',
+           '本活动不接受退款，已付款的报名无法取消。您仍可追加来宾，或将来宾更换为其他人（点“修改来宾”）。')}
+      </p>
       {refunds.length > 0 && (
         <ul className="mt-3 text-xs text-lantern-ink-soft space-y-1">
           {refunds.map((r, i) => (
