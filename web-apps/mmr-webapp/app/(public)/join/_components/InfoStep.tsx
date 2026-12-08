@@ -1,4 +1,5 @@
 import type { MemberInfo, FieldErrors } from './shared'
+import DistrictSelect from '@/components/member/DistrictSelect'
 
 interface InfoStepProps {
   lang: string
@@ -163,12 +164,11 @@ export function InfoStep({ lang, isRenewing, info, fieldErrors, submitting, onCh
             {lang === 'zh' ? '地区' : 'District / Borough'}
             <span className="text-lantern-ink-soft/60 ml-1 font-normal text-xs">{lang === 'zh' ? '（选填）' : '(optional)'}</span>
           </label>
-          <input
-            type="text"
+          <DistrictSelect
+            lang={lang}
             value={info.district}
-            onChange={e => onChange('district', e.target.value)}
-            placeholder={lang === 'zh' ? '例如 Manhattan, Queens…' : 'e.g. Manhattan, Queens, Brooklyn…'}
-            className="w-full px-3 py-2 border border-lantern-line rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-brand-crimson"
+            onChange={v => onChange('district', v)}
+            className="w-full px-3 py-2 border border-lantern-line rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-crimson"
           />
         </div>
 

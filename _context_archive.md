@@ -1,3 +1,7 @@
+### 12-08 04:15 UTC — District page: district dropdown (follow-up to PR #73)
+Changed: `mmr-admin/api_district_count.py` adds a district dropdown (counts per status, biggest first) + `GET /district[?name=]` picker/redirect; lookup case-insensitive via one all-districts query. PR #73 (roster table) merged + deployed 12-08 02:53 WITHOUT this commit.
+Status: full mmr-admin pytest 1664 green; views rendered vs prod (read-only). Next: merge near-duplicate District spellings; unknown admin URLs return 500 instead of 404 (pre-existing).
+
 ### 12-08 00:30 UTC — Stripe → bank: payouts itemised on /admin/stripe
 Changed: "Payouts to the bank" card + `format=payouts-csv`: each payout (by arrival date) itemised via `balanceTransactions.list({payout})` and matched to bookings, with a gap check; `matchTxn`/`makeContext` extracted; `lib/stripe-reconcile-payouts.ts`; /admin/gala links to /admin/stripe.
 Status: jest 1433 + tsc + lint + build green; 3 test-account payouts itemised, gap 0; not browser-checked, live key not exercised. Next: check a real bank deposit on the PR preview.

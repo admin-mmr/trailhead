@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
+import { districtSchema } from '@/lib/districts'
 import { pool } from '@/lib/db/connection'
 import { findOrCreateMember } from '@/lib/db/members'
 import { countFamilyMembers } from '@/lib/db/family-size'
@@ -27,7 +28,7 @@ const SubmitSchema = z.object({
     z.string().min(7, 'Phone number must be at least 7 digits').optional(),
   ),
   wechatId:       z.string().optional(),
-  district:       z.string().optional(),
+  district:       districtSchema,
   gender:         z.string().optional(),
   yearBorn:       z.preprocess(
     (val) => (val === '' || val === undefined || val === null) ? undefined : Number(val),
