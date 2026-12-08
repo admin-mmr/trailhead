@@ -102,10 +102,23 @@ def register_error_handlers(app: Flask) -> None:
 
     @app.errorhandler(Exception)
     def handle_generic_error(e):
-        """Catch-all so the API never returns HTML error pages."""
+        """Catch-all so the API never returns HTML error pages.
+
+        Flask's own HTTP errors (404 unknown URL, 405 wrong method, abort(4xx))
+        are Exceptions too, so they land here — keep their status code instead
+        of reporting every one as a 500."""
+        from werkzeug.exceptions import HTTPException
+        if isinstance(e, HTTPException):
+            return json_response({'ok': False, 'error': f'{e.code} {e.name}'}, e.code or 500)
+        logging.getLogger(__name__).exception('Unhandled error on %s', _request_path())
         return json_response({'ok': False, 'error': str(e)[:300]}, 500)
 
     @app.after_request
     def add_cors(resp):
         resp.headers['Content-Type'] = resp.headers.get('Content-Type', 'application/json')
         return resp
+
+
+def _request_path() -> str:
+    from flask import request, has_request_context
+    return request.path if has_request_context() else '?'
