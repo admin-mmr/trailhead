@@ -1,12 +1,12 @@
 ### 12-08 UTC — Self-serve "Add a family member" on the portal dashboard
 Changed: `FamilyCard` + `GET/POST /api/members/me/family` + `lib/db/family-self.ts` + `lib/family-shared.ts`; active family members add people (active at once, max 4, existing email moved in only on name match / no other family / not paid longer); roster email to whole family.
-Status: jest 1424 + tsc + lint + build green; UPDATE EXPLAINed against prod (no write); not tried signed-in in a browser; uncommitted. Next: add Jason Wang to B087 via the card as the first real use.
+Status: jest 1424 + tsc + lint + build green; UPDATE EXPLAINed against prod (no write); not tried signed-in in a browser; committed 7c7bf30. Next: add Jason Wang to B087 via the card as the first real use.
 
-### 12-06 UTC — Find my member ID page, gala lookup link + guest autocomplete, event status in portal
-Changed: public `/member-lookup` (masked results, "Email me" sends full ID to the address on file, `member_id_lookup` email, 10-min cooldown); gala form "Look it up" link + signed-in guest member picker; `searchMembers` multi-word + district; `/portal/registrations` lists open events not yet registered; dashboard cards show registered/guest/waitlist/unpaid.
-Status: jest 1404 + tsc + lint + build green; lookup page + gala link browser-checked vs prod (read-only, no email sent); signed-in picker/portal not browser-checked; nothing committed. Next: send one real "Email me" to an admin record to see the mail.
-12-08: navbar "Find my ID / 查会员号" (signed-out only); GAS transport now throws on 200+`{ok:false}` (failed sends were logged `sent`); lookup returns `send_failed`. Uncommitted.
+### 12-08 21:30 UTC — Gala: skip already-paid in reminders; cancel unpaid registrations (user + admin)
+Changed: `paidElsewhereSql()` (new `lib/db/gala/paid-elsewhere.ts`) used by `ordersToRemind`, `getGalaStats` (`pending.paidElsewhere`) and `listGalaOrders` (`paidElsewhere`, shown in OrdersTable/StatsTiles). Trigger: A0388 had an abandoned checkout GALA-2RZV6C3T + paid GALA-NW3BSC6G (one $60 charge, no money issue).
+Also: registrant "Cancel this registration (not paid)" button (confirm) and admin per-order cancel → `expired` via `cancelPendingOrder()` + `POST /api/admin/gala/[slug]/cancel-order`.
+Status: paid-elsewhere SQL run read-only on prod; jest 1453 + tsc + lint + build green; branch `claude/gala-reminders-skip-paid`, uncommitted; not browser-checked. Next: commit + PR on request.
 
-### 12-05 UTC — "Event registration" links + My registrations & payments page
-Changed: `/portal/registrations` (events upcoming/past, membership status + payment history, donations; `lib/db/my-history.ts`); fixed dashboard payment card (read wrong columns); `getOpenRegistrations()` + `components/events/EventRegistrations.tsx`; band under the home hero and dashboard card per open real event; admin status/close revalidates `/` + tag; navbar "Gala 2027" pill (5-min cache); Login returns to the current page.
-Status: jest 1386 + tsc + lint + build green; queries run read-only on prod; not browser-checked (gala-2027 still draft). Next: "Show page" for gala-2027 in /admin/gala after the test run.
+### 12-08 15:10 UTC — Districts cleaned up + fixed list in join/profile
+Changed: PROD DATA — 10 members re-districted (NYC/Bronx→Manhattan, NJ→New Jersey (excl. JC), Nassau/Suffolk County/Mineola…→Long Island, Great Neck Long Island→Great Neck); revert `db/archive/REVERT_district_cleanup_20261208.sql`. `lib/districts.ts` (11 values) + `components/member/DistrictSelect.tsx` replace free text in `/join` + profile; enroll, payments/submit, members/me validate via `districtSchema`.
+Status: jest 1437 + tsc + lint + build green; join dropdown browser-checked (no submit). Next: decide whether 'New Jersey' and 'New Jersey (excl. JC)' should merge.

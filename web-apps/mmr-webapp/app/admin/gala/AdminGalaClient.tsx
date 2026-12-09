@@ -1,6 +1,7 @@
 'use client'
 
-import { FlaskConical, Loader2 } from 'lucide-react'
+import Link from 'next/link'
+import { FlaskConical, Loader2, Receipt } from 'lucide-react'
 import { useLang } from '@/lib/i18n/context'
 import { formatNY } from '@/lib/gala-time'
 import { useAdminGala } from './_components/useAdminGala'
@@ -25,7 +26,13 @@ export default function AdminGalaClient() {
   return (
     <main className="min-h-screen bg-gray-50 py-8">
       <div className="max-w-6xl mx-auto px-4 space-y-5">
-        <h1 className="text-2xl font-bold text-lantern-ink">{t('Gala registrations', '年会报名管理')}</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-bold text-lantern-ink">{t('Gala registrations', '年会报名管理')}</h1>
+          <Link href="/admin/stripe"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-lantern-line bg-white text-sm text-lantern-ink hover:bg-gray-50">
+            <Receipt className="h-4 w-4" /> {t('Stripe fees & reconciliation', 'Stripe 手续费与对账')}
+          </Link>
+        </div>
 
         <div className="flex flex-wrap gap-2">
           {g.events.map(e => (
@@ -65,7 +72,7 @@ export default function AdminGalaClient() {
             <StatsTiles t={t} stats={g.detail.stats} capacity={ev.capacity} isTest={ev.isTest} />
             <ControlsCard t={t} lang={lang} ev={ev} busy={g.busy} act={g.act} />
             <RefundsCard t={t} lang={lang} refunds={g.detail.refunds} busy={g.busy} act={g.act} />
-            <OrdersTable t={t} lang={lang} slug={ev.slug} orders={g.detail.orders} />
+            <OrdersTable t={t} lang={lang} slug={ev.slug} orders={g.detail.orders} busy={g.busy} act={g.act} />
 
             {ev.isTest && (
               <section className="rounded-2xl border border-lantern-line bg-white p-5">

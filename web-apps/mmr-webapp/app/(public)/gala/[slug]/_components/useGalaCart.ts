@@ -71,7 +71,7 @@ function formFromResponse(d: GalaCartResponse): CartForm {
   }
   if (d.me) {
     return { ...EMPTY, firstName: d.me.firstName, lastName: d.me.lastName, email: d.me.email,
-             wechatId: d.me.wechatId ?? '', memberId: d.me.memberId }
+             wechatId: d.me.wechatId ?? '', memberId: d.me.memberId, team: d.me.team ?? '' }
   }
   return EMPTY
 }

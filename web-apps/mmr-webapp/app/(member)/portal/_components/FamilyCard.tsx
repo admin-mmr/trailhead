@@ -3,8 +3,9 @@
 import { useEffect, useState } from 'react'
 import { Users, UserPlus, MapPin, CheckCircle } from 'lucide-react'
 import {
-  FAMILY_DISTRICTS, FAMILY_MAX, type AddFamilyField, type AddFamilyInput, type MyFamily,
+  FAMILY_MAX, type AddFamilyField, type AddFamilyInput, type MyFamily,
 } from '@/lib/family-shared'
+import DistrictSelect from '@/components/member/DistrictSelect'
 
 type T = (en: string, zh: string) => string
 const BLANK: AddFamilyInput = { firstName: '', lastName: '', email: '', district: '' }
@@ -119,10 +120,7 @@ export function FamilyCard({ lang }: { lang: string }) {
             {field('lastName', t('Last name', '姓'), <input className={inputCls} value={form.lastName} maxLength={60} onChange={e => setForm({ ...form, lastName: e.target.value })} />)}
             {field('email', t('Their email (used to sign in)', '对方邮箱（用于登录）'), <input className={inputCls} type="email" value={form.email} maxLength={120} onChange={e => setForm({ ...form, email: e.target.value })} />)}
             {field('district', t('Team / district', '所属分队'),
-              <select className={inputCls} value={form.district} onChange={e => setForm({ ...form, district: e.target.value })}>
-                <option value="">{t('Select…', '请选择…')}</option>
-                {FAMILY_DISTRICTS.map(d => <option key={d.value} value={d.value}>{lang === 'zh' ? d.zh : d.en}</option>)}
-              </select>)}
+              <DistrictSelect className={inputCls} value={form.district} lang={lang} onChange={v => setForm({ ...form, district: v })} />)}
           </div>
           {error && <p className="text-sm text-red-700">{error}</p>}
           <div className="flex gap-2">

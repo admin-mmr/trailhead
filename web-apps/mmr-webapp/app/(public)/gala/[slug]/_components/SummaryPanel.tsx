@@ -63,27 +63,25 @@ export function SummaryPanel(props: {
   const donation = parseFloat(form.donation) || 0
   const removedPrices = props.removedPrices ?? []
   const change = isTopUp && removedPrices.length ? estimateChange(form, ev, props.live, removedPrices) : null
-  // Removing only (nothing added) can be confirmed while cancellations are open, even after registration closed.
-  const removalOnly = change != null && form.guests.length === 0 && donation <= 0
-  const canGo = cart && !dirty ? cart.canPay : ev.registrationOpen || (removalOnly && ev.canCancel)
+  // Paid guests are replaced, never removed: at least one new guest per change.
+  const replaceShort = isTopUp && removedPrices.length > form.guests.length
+  const canGo = !replaceShort && (cart && !dirty ? cart.canPay : ev.registrationOpen)
   const payLabel = !change || change.kind === 'pay'
     ? (ev.isTest
         ? t(`Simulate payment (TEST — no charge) ${money(change ? change.charge : totals.total)}`, `模拟付款（测试，不扣款）${money(change ? change.charge : totals.total)}`)
         : `${t('Pay by card', '刷卡付款')} ${money(change ? change.charge : totals.total)}`)
-    : change.kind === 'even'
-      ? t('Confirm change — nothing to pay', '确认修改（无需付款）')
-      : t(`Confirm change — refund ${money(change.refund)}`, `确认修改（退款 ${money(change.refund)}）`)
+    : t('Confirm change — nothing to pay', '确认修改（无需付款）')
 
   return (
     <Card title={t('Summary', '费用明细')}>
-      {change?.kind !== 'refund' && <Field label={t('Extra contribution to the gala (optional)', '额外支持年会（选填）')}
+      <Field label={t('Extra contribution to the gala (optional)', '额外支持年会（选填）')}
         hint={t('Recorded separately as a donation.', '此部分将单独登记为捐款。')}>
         <div className="relative">
           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-lantern-ink-soft">$</span>
           <input className={`${inputCls} pl-7`} type="number" min="0" step="1" inputMode="decimal"
             value={form.donation} placeholder="0" onChange={e => update({ donation: e.target.value })} />
         </div>
-      </Field>}
+      </Field>
 
       <dl className="mt-5 space-y-2 text-sm">
         {totals.memberCount > 0 && (
@@ -103,19 +101,14 @@ export function SummaryPanel(props: {
         )}
         {change && (
           <div className="flex justify-between text-emerald-700">
-            <dt>{t(`Removed guests × ${removedPrices.length}`, `删除来宾 × ${removedPrices.length}`)}</dt>
+            <dt>{t(`Replaced guests × ${removedPrices.length}`, `被更换的来宾 × ${removedPrices.length}`)}</dt>
             <dd>−{money(change.removeTotal)}</dd>
-          </div>
-        )}
-        {change?.kind === 'refund' && (
-          <div className="flex justify-between text-lantern-ink-soft">
-            <dt>{t('Processing fee (refunds only)', '手续费（仅退款时收取）')}</dt><dd>{money(change.fee)}</dd>
           </div>
         )}
         {change && change.kind !== 'pay' ? (
           <div className="flex justify-between border-t border-lantern-line pt-2 text-base font-bold text-lantern-ink">
-            <dt>{change.kind === 'refund' ? t('Refund to your card', '退回原付款卡') : t('Nothing to pay', '无需付款')}</dt>
-            <dd>{money(change.refund)}</dd>
+            <dt>{t('Nothing to pay', '无需付款')}</dt>
+            <dd>{money(0)}</dd>
           </div>
         ) : (
         <div className="flex justify-between border-t border-lantern-line pt-2 text-base font-bold text-lantern-ink">
@@ -125,10 +118,16 @@ export function SummaryPanel(props: {
         )}
       </dl>
 
+      {change && change.kept > 0 && (
+        <p className="mt-3 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+          {t(`Thank you! The ${money(change.kept)} difference is kept as your donation to the club — we don’t issue refunds.`,
+             `感谢您！差额 ${money(change.kept)} 将作为您对俱乐部的捐赠——本活动不接受退款。`)}
+        </p>
+      )}
       <p className="text-xs text-lantern-ink-soft mt-3">
         {change
-          ? t('Added and removed guests are settled as one difference. Paying the difference has no fee; a refund is the difference minus $5. Removed guests stay registered until you confirm.',
-              '追加和删除的来宾合并结算差额。补差额不收手续费；退款为差额减去 $5。确认前，被删除的来宾仍保留报名。')
+          ? t('New and replaced guests are settled as one difference: you pay any extra (no fee); a lower total is not refunded. Replaced guests stay registered until you confirm.',
+              '新来宾与被更换的来宾合并结算差额：多出部分补交（无手续费），少于原金额不退款。确认前，被更换的来宾仍保留报名。')
           : t('Your spot is confirmed only after payment. Drafts are saved until the event.',
               '付款成功后才算报名完成。草稿会保留到活动当天。')}
       </p>
@@ -148,9 +147,19 @@ export function SummaryPanel(props: {
         </button>
       </div>
       {cart && (
-        <button type="button" onClick={props.onDiscard} disabled={!!busy}
-          className="mt-3 text-xs text-lantern-ink-soft underline hover:text-red-600 disabled:opacity-50">
-          {t('Delete this draft', '删除草稿')}
+        <button type="button" disabled={!!busy}
+          onClick={() => {
+            // Unpaid: nothing to refund — the saved registration (or unpaid change) is simply removed.
+            const ok = window.confirm(cart.isTopUp
+              ? t('Discard these unpaid changes? Your paid registration stays as it is.', '放弃这些未付款的修改？已付款的报名保持不变。')
+              : t('Cancel this registration? It has not been paid, so nothing is charged and the saved details are deleted.',
+                  '取消此报名？尚未付款，不会扣款，已保存的信息将被删除。'))
+            if (ok) props.onDiscard()
+          }}
+          className="mt-3 w-full sm:w-auto inline-flex justify-center items-center gap-2 px-4 py-2 rounded-xl border border-red-200
+                     text-sm text-red-700 hover:bg-red-50 disabled:opacity-50">
+          {busy === 'delete' && <Loader2 className="h-4 w-4 animate-spin" />}
+          {cart.isTopUp ? t('Discard unpaid changes', '放弃未付款的修改') : t('Cancel this registration (not paid)', '取消此报名（未付款）')}
         </button>
       )}
     </Card>

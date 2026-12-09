@@ -7,17 +7,17 @@
 // lib/gala-shared.ts, the single pricing rule):
 //   'pay'    → normal checkout for the difference (+ donation), no fee; the
 //              webhook (or a test payment) applies the removals when it books
-//   'even'   → settleChange(): applied at once, nothing charged
-//   'refund' → settleChange(): applied at once, difference − $5 refunded;
-//              only while cancellations are allowed (cancel_deadline)
+//   'even'   → settleChange(): applied at once, nothing charged. A negative
+//              difference is KEPT as a donation — no refunds (decided 12-07).
+// Guests are replaced, never just removed: removals ≤ guests added.
 // Removals are always re-read as still-attending rows, so a guest removed
 // meanwhile (e.g. by a full cancel) is never credited twice.
 // ============================================================
 
 import type { Pool, PoolConnection, RowDataPacket } from 'mysql2/promise'
 import { pool } from '@/lib/db/connection'
-import { changeTotals, type GalaCancelResult, type GalaCartView } from '@/lib/gala-shared'
-import { canCancelNow, canPayOrder, countSeatsTaken, lockGalaEvent } from './event'
+import { changeTotals, replacementsOk, type GalaCancelResult, type GalaCartView } from '@/lib/gala-shared'
+import { canPayOrder, countSeatsTaken, lockGalaEvent } from './event'
 import { findRegistration, getAttendees } from './cart-read'
 import { repriceAttendees } from './checkout'
 import { assertNoDuplicatesInCart, assertNotAlreadyRegistered } from './members'
@@ -107,23 +107,19 @@ export async function planOpenChange(ev: GalaEventRow, caller: GalaCaller) {
 export interface ChangeOutcome extends GalaCancelResult {
   rootOrderId:      string
   orderId:          string
-  kind:             'even' | 'refund'
+  kind:             'even'
+  /** replaced-ticket value kept by the club as a donation */
+  kept:             number
   added:            string[]
   names:            string[]
   creditUsed:       number
   pendingRefundIds: number[]
 }
 
-const CLOSED = new GalaError(403, {
-  en: 'Refunds are not available for this event right now — keep the change even or add guests.',
-  zh: '本活动目前不接受退款——请保持人数不变或追加来宾。',
-}, 'cancel_closed')
-
 /**
- * Settle an edit that needs no card payment ('even' or 'refund'), all in one
+ * Settle an edit that needs no card payment ('even'), all in one
  * transaction: added guests are booked (paid by the removed tickets' value),
- * removed guests cancelled, refund rows written. Stripe is called afterwards
- * by the route (lib/gala/refunds.ts). A 'pay' edit is refused — it goes
+ * replaced guests cancelled. Nothing is refunded. A 'pay' edit is refused — it goes
  * through checkout instead.
  */
 export async function settleChange(ev: GalaEventRow, caller: GalaCaller, now: Date = new Date()): Promise<ChangeOutcome> {
@@ -149,7 +145,9 @@ export async function settleChange(ev: GalaEventRow, caller: GalaCaller, now: Da
     if (!removed.length && !added.length) {
       throw new GalaError(400, { en: 'Nothing to change.', zh: '没有需要修改的内容。' }, 'empty_topup')
     }
-    if (totals.kind === 'refund' && !canCancelNow(ev, now)) throw CLOSED
+    if (!replacementsOk(added.length, removed.length)) {
+      throw new GalaError(400, { en: 'Paid guests can only be replaced, not removed.', zh: '已付款的来宾只能更换，不能删除。' }, 'replace_only')
+    }
     if (added.length && !canPayOrder(ev, open, now)) {
       throw new GalaError(409, { en: 'Registration is closed — guests can no longer be added.', zh: '报名已截止，无法再追加来宾。' }, 'closed')
     }
@@ -174,15 +172,14 @@ export async function settleChange(ev: GalaEventRow, caller: GalaCaller, now: Da
         WHERE order_id = ? AND status = 'draft'`,
       [totals.addTotal, totals.creditUsed, open.orderId])
     const written = removed.length
-      ? await writeCancellation(conn, ev, rootId, removed, { kind: 'change', requestedBy: callerTag(caller), creditUsed: totals.creditUsed })
+      ? await writeCancellation(conn, ev, rootId, removed, { kind: 'change', requestedBy: callerTag(caller), creditUsed: totals.removeTotal })
       : { pendingRefundIds: [] }
     await conn.commit()
 
-    const status = totals.refund <= 0 ? 'none' : ev.isTest ? 'simulated' : 'pending'
     return {
-      rootOrderId: rootId, orderId: open.orderId, kind: totals.kind, all: false,
-      people: removed.length, gross: totals.removeTotal - totals.creditUsed, fee: totals.fee, refund: totals.refund,
-      status, added: added.map(a => `${a.firstName} ${a.lastName}`), names: removed.map(r => r.name),
+      rootOrderId: rootId, orderId: open.orderId, kind: 'even', kept: totals.kept, all: false,
+      people: removed.length, gross: 0, fee: 0, refund: 0,
+      status: 'none', added: added.map(a => `${a.firstName} ${a.lastName}`), names: removed.map(r => r.name),
       creditUsed: totals.creditUsed,
       pendingRefundIds: written.pendingRefundIds,
     }

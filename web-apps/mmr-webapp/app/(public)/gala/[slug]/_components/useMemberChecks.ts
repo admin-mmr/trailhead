@@ -30,6 +30,7 @@ export function localCheck(c: CheckClaim, cache: Map<string, MemberCheck>): Memb
  */
 export function useMemberChecks(slug: string, claims: CheckClaim[]) {
   const cache = useRef(new Map<string, MemberCheck>())
+  const teams = useRef(new Map<string, string>())   // gala Team per matched pair
   const [version, setVersion] = useState(0)   // bump to re-render after the cache fills
 
   const missing = claims.filter(c => c.memberId.trim() && c.lastName.trim() && !cache.current.has(keyOf(c)))
@@ -45,9 +46,13 @@ export function useMemberChecks(slug: string, claims: CheckClaim[]) {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ people: todo.map(c => ({ memberId: c.memberId.trim(), lastName: c.lastName.trim() })) }),
         })
-        const d = await res.json().catch(() => null) as { ok?: boolean; checks?: MemberCheck[] } | null
+        const d = await res.json().catch(() => null) as { ok?: boolean; checks?: MemberCheck[]; teams?: (string | null)[] } | null
         if (cancelled || !res.ok || !d?.ok || !Array.isArray(d.checks) || d.checks.length !== todo.length) return
-        todo.forEach((c, i) => cache.current.set(keyOf(c), d.checks![i]))
+        todo.forEach((c, i) => {
+          cache.current.set(keyOf(c), d.checks![i])
+          const team = d.teams?.[i]
+          if (team) teams.current.set(keyOf(c), team)
+        })
         setVersion(v => v + 1)
       } catch { /* leave unchecked */ }
     }, CHECK_DEBOUNCE_MS)
@@ -58,7 +63,9 @@ export function useMemberChecks(slug: string, claims: CheckClaim[]) {
 
   return useMemo(() => {
     const checks = claims.map(c => localCheck(c, cache.current))
-    return { checks, pending: missing.length > 0 }
+    /** gala Team for each claim whose ID + last name matched ('' otherwise) */
+    const teamFor = claims.map(c => (c.memberId.trim() && c.lastName.trim() ? teams.current.get(keyOf(c)) : undefined) ?? '')
+    return { checks, teams: teamFor, pending: missing.length > 0 }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [claims.map(keyOf).join(','), version, missingKey])
 }

@@ -14,6 +14,7 @@ type ApiBody = Partial<AdminEventPayload> & {
   ok?: boolean; error?: string; errorZh?: string
   reminders?: { sent: number; skipped: number; failed: number; remaining: number } | null
   hard?: { expired: number; paymentInFlight: string[] }
+  cancelledOrder?: string
   events?: AdminEventSummary[]
 }
 
@@ -79,6 +80,11 @@ export function useAdminGala() {
           + (inflight ? ` ${inflight} payment(s) were already completing at Stripe and will still be recorded as paid.` : ''),
         zh: `报名已完全关闭。${d.hard.expired} 个未付款订单已标记为过期。`
           + (inflight ? `另有 ${inflight} 笔付款在关闭时已在 Stripe 完成，仍会记为已付款。` : ''),
+      } })
+    } else if (d.cancelledOrder) {
+      setOutcome({ tone: 'green', msg: {
+        en: `${d.cancelledOrder} cancelled — marked expired. It can no longer be paid and gets no reminders.`,
+        zh: `${d.cancelledOrder} 已取消（标记为过期），不能再付款，也不会再收到提醒。`,
       } })
     } else if (d.reminders) {
       setOutcome(reminderMsg(d.reminders))
