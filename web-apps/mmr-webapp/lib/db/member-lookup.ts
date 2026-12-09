@@ -85,7 +85,7 @@ export async function searchMemberLookup(q: LookupQuery): Promise<LookupMatch[]>
 
 export type LookupEmailResult =
   | { ok: true; sentTo: string }
-  | { ok: false; code: 'not_found' | 'no_email' }
+  | { ok: false; code: 'not_found' | 'no_email' | 'send_failed' }
 
 /**
  * Mail the member their ID at the address on file. A repeat inside the
@@ -104,21 +104,27 @@ export async function emailMemberLookup(q: LookupQuery, ref: string): Promise<Lo
         AND status = 'sent' AND created_at > UTC_TIMESTAMP() - INTERVAL ${LOOKUP_EMAIL_COOLDOWN_MIN} MINUTE
       LIMIT 1`, [row.MemberID, EMAIL_TYPES.member_id_lookup])
   if (recent.length === 0) {
-    await sendEmail({
-      to:        email,
-      subject:   `Your MMR member ID · 您的岚山会员号`,
-      html:      memberIdLookupEmailHtml({
-        firstName: (row.FirstName ?? '').trim() || 'there',
-        lastName:  (row.LastName ?? '').trim(),
+    try {
+      await sendEmail({
+        to:        email,
+        subject:   `Your MMR member ID · 您的岚山会员号`,
+        html:      memberIdLookupEmailHtml({
+          firstName: (row.FirstName ?? '').trim() || 'there',
+          lastName:  (row.LastName ?? '').trim(),
+          memberId:  row.MemberID,
+          district:  row.District?.trim() || null,
+          status:    (row.Status ?? '').toLowerCase(),
+          expiresAt: row.Expiration,
+          email,
+        }),
+        emailType: EMAIL_TYPES.member_id_lookup,
         memberId:  row.MemberID,
-        district:  row.District?.trim() || null,
-        status:    (row.Status ?? '').toLowerCase(),
-        expiresAt: row.Expiration,
-        email,
-      }),
-      emailType: EMAIL_TYPES.member_id_lookup,
-      memberId:  row.MemberID,
-    })
+      })
+    } catch {
+      // sendEmail already wrote a 'failed' notification_log row with the reason
+      // (visible in /admin/emails); tell the visitor instead of a bare 500.
+      return { ok: false, code: 'send_failed' }
+    }
   }
   return { ok: true, sentTo: maskEmail(email) }
 }

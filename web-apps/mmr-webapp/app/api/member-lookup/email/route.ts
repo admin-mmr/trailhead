@@ -17,6 +17,6 @@ export const POST = withApiHandler(async (req: Request) => {
   const ref = parsed.body.ref
   if (typeof ref !== 'string' || !/^[0-9a-f]{20}$/.test(ref)) return lookupError('bad_request', 400)
   const res = await emailMemberLookup(parsed.q, ref)
-  if (!res.ok) return lookupError(res.code, res.code === 'not_found' ? 404 : 422)
+  if (!res.ok) return lookupError(res.code, res.code === 'not_found' ? 404 : res.code === 'send_failed' ? 502 : 422)
   return NextResponse.json({ ok: true, sentTo: res.sentTo })
 })

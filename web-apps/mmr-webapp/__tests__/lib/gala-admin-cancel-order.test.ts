@@ -25,7 +25,7 @@ const stripe = { checkout: { sessions: { expire: jest.fn(), retrieve: jest.fn() 
 
 function db(row: Record<string, unknown> | null) {
   execute.mockReset().mockImplementation(async (sql: string) => {
-    if (/SELECT .* FROM gala_orders WHERE order_id = \?/s.test(sql)) return [row ? [row] : []]
+    if (/SELECT [\s\S]* FROM gala_orders WHERE order_id = \?/.test(sql)) return [row ? [row] : []]
     if (/UPDATE gala_orders SET status = 'expired'/.test(sql)) return [{ affectedRows: 1 }]
     return [[]]
   })

@@ -9,6 +9,7 @@ import type { Member } from '@/types'
 import RenewEarlyCard from './_components/RenewEarlyCard'
 import { PortalEventRegistrations } from '@/components/events/EventRegistrations'
 import type { MyEventStatus } from '@/lib/my-event-status'
+import { FamilyCard } from './_components/FamilyCard'
 import type { OpenRegistration } from '@/lib/db/gala/listing'
 import type { MyPayment } from '@/lib/db/my-history'
 import RecentPayments from './_components/RecentPayments'
@@ -194,6 +195,9 @@ export default function DashboardClient({ member, payments, galleryUrl, registra
 
       {/* Active members can pay before expiration (navbar hides /join for them) */}
       <RenewEarlyCard member={member} lang={lang} />
+
+      {/* Family memberships: roster + "Add a family member" (renders nothing for individuals) */}
+      {member.membershipType === 'family' && <FamilyCard lang={lang} />}
 
       {/* Quick links */}
       <div className="grid sm:grid-cols-2 gap-4">

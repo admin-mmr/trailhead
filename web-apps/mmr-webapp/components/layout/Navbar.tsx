@@ -16,6 +16,7 @@ import { shortEventLabel } from '@/lib/event-label'
 const NAV_LINKS = [
   { href: '/',              keyEn: 'nav.home' as const },
   { href: '/join',          keyEn: 'nav.join' as const },
+  { href: '/member-lookup', keyEn: 'nav.lookup' as const },
   { href: '/hall-of-fame',  keyEn: 'nav.hof' as const },
   { href: '/strength-training', keyEn: 'nav.strength' as const },
   { href: '/donate',        keyEn: 'nav.donate' as const },
@@ -158,6 +159,8 @@ export default function Navbar({
             {NAV_LINKS
               .filter(({ href }) => {
                 if (isLoggedIn && isActive && href === '/join') return false
+                // Signed in → their ID is on their profile; the lookup is for everyone else
+                if (isLoggedIn && href === '/member-lookup') return false
                 return true
               })
               .map(({ href, keyEn }) => {
@@ -252,6 +255,8 @@ export default function Navbar({
           {NAV_LINKS
             .filter(({ href }) => {
               if (isLoggedIn && isActive && href === '/join') return false
+                // Signed in → their ID is on their profile; the lookup is for everyone else
+                if (isLoggedIn && href === '/member-lookup') return false
               return true
             })
             .map(({ href, keyEn }) => {

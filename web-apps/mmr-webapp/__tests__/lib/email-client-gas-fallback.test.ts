@@ -45,3 +45,17 @@ it('treats a DB error during lookup as "not available", not a crash', async () =
   mockConfig.mockRejectedValue(new Error('ECONNREFUSED'))
   await expect(sendEmail(msg)).rejects.toThrow('GAS_WEBHOOK_URL not set')
 })
+
+describe('Apps Script reports failures in the body, not the status', () => {
+  beforeEach(() => { process.env.GAS_WEBHOOK_URL = 'https://script.google.com/macros/s/ENV/exec' })
+
+  it('HTTP 200 with {ok:false} is a failure, not a send', async () => {
+    fetchMock.mockResolvedValue({ ok: true, text: async () => '{"ok":false,"error":"Service invoked too many times for one day: email."}' })
+    await expect(sendEmail(msg)).rejects.toThrow('GAS email_send failed: Service invoked too many times')
+  })
+
+  it('{ok:true} is a send, with the Apps Script email id', async () => {
+    fetchMock.mockResolvedValue({ ok: true, text: async () => '{"ok":true,"email_id":"EM-1-2","status":"sent"}' })
+    await expect(sendEmail(msg)).resolves.toMatchObject({ provider: 'gas', messageId: 'EM-1-2' })
+  })
+})

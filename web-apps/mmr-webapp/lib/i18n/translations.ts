@@ -11,6 +11,7 @@ export const translations = {
   'nav.logout':     { en: 'Logout',     zh: '退出' },
   'nav.donate':     { en: 'Donate',     zh: '捐赠' },
   'nav.hof':        { en: 'Hall of Fame', zh: '荣誉殿堂' },
+  'nav.lookup':     { en: 'Find my ID', zh: '查会员号' },
   'nav.strength':   { en: 'Strength', zh: '力量训练' },
   'nav.admin':      { en: 'Admin',      zh: '管理' },
 
