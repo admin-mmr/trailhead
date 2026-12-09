@@ -10,6 +10,10 @@ type Filter = 'all' | 'paid' | 'unpaid' | 'waitlist' | 'expired' | 'cancelled'
 
 /** What the admin sees for an order's state. A lapsed checkout reads as an unpaid draft. */
 function statusOf(o: AdminOrder, t: T): { label: string; cls: string } {
+  // An abandoned first attempt by someone who then paid on another order.
+  if (o.paidElsewhere && (o.status === 'draft' || o.status === 'checkout')) {
+    return { label: t(`Not needed — paid on ${o.paidElsewhere}`, `无需处理 — 已在 ${o.paidElsewhere} 付款`), cls: 'bg-gray-100 text-gray-500' }
+  }
   switch (o.status) {
     case 'paid':      return { label: t('Paid', '已付款'), cls: 'bg-emerald-50 text-emerald-700' }
     case 'checkout':  return o.holdLapsed
@@ -25,12 +29,24 @@ function statusOf(o: AdminOrder, t: T): { label: string; cls: string } {
 
 function matches(o: AdminOrder, f: Filter): boolean {
   if (f === 'all') return true
-  if (f === 'unpaid') return o.status === 'draft' || o.status === 'checkout'
+  if (f === 'unpaid') return (o.status === 'draft' || o.status === 'checkout') && !o.paidElsewhere
   return o.status === f
 }
 
-export function OrdersTable(props: { t: T; lang: string; slug: string; orders: AdminOrder[] }) {
-  const { t, lang, slug, orders } = props
+const PENDING = new Set(['draft', 'checkout', 'waitlist'])
+
+export function OrdersTable(props: {
+  t: T; lang: string; slug: string; orders: AdminOrder[]
+  busy: string | null
+  act: (name: string, url: string, body: unknown) => Promise<void>
+}) {
+  const { t, lang, slug, orders, busy, act } = props
+  const cancelOrder = (o: AdminOrder) => {
+    const ok = window.confirm(t(
+      `Cancel ${o.orderId} (${o.firstName} ${o.lastName}, not paid)?\nIts payment page is closed and it can no longer be paid. The record is kept as "Expired".`,
+      `取消 ${o.orderId}（${o.firstName} ${o.lastName}，未付款）？\n付款页面会被关闭，之后不能再付款。记录保留，状态为"已过期"。`))
+    if (ok) void act(`cancel-${o.orderId}`, '/cancel-order', { orderId: o.orderId })
+  }
   const [filter, setFilter] = useState<Filter>('all')
   const [q, setQ] = useState('')
   const [open, setOpen] = useState<Set<string>>(new Set())
@@ -121,6 +137,12 @@ export function OrdersTable(props: { t: T; lang: string; slug: string; orders: A
                             o.ownerMemberId && `${t('Signed in as', '登录会员')} ${o.ownerMemberId}`,
                             o.donation > 0 && `${t('Contribution', '捐款')} $${o.donation}`].filter(Boolean).join(' · ')}
                         </div>
+                        {PENDING.has(o.status) && (
+                          <button type="button" onClick={() => cancelOrder(o)} disabled={!!busy}
+                            className="mt-3 px-3 py-1.5 rounded-lg border border-red-300 text-red-700 text-xs font-medium hover:bg-red-50 disabled:opacity-50">
+                            {busy === `cancel-${o.orderId}` ? t('Cancelling…', '取消中…') : t('Cancel this unpaid registration', '取消此未付款报名')}
+                          </button>
+                        )}
                       </td>
                     </tr>
                   )}

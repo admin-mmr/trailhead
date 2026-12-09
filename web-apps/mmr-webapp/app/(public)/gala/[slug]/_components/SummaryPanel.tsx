@@ -147,9 +147,19 @@ export function SummaryPanel(props: {
         </button>
       </div>
       {cart && (
-        <button type="button" onClick={props.onDiscard} disabled={!!busy}
-          className="mt-3 text-xs text-lantern-ink-soft underline hover:text-red-600 disabled:opacity-50">
-          {t('Delete this draft', '删除草稿')}
+        <button type="button" disabled={!!busy}
+          onClick={() => {
+            // Unpaid: nothing to refund — the saved registration (or unpaid change) is simply removed.
+            const ok = window.confirm(cart.isTopUp
+              ? t('Discard these unpaid changes? Your paid registration stays as it is.', '放弃这些未付款的修改？已付款的报名保持不变。')
+              : t('Cancel this registration? It has not been paid, so nothing is charged and the saved details are deleted.',
+                  '取消此报名？尚未付款，不会扣款，已保存的信息将被删除。'))
+            if (ok) props.onDiscard()
+          }}
+          className="mt-3 w-full sm:w-auto inline-flex justify-center items-center gap-2 px-4 py-2 rounded-xl border border-red-200
+                     text-sm text-red-700 hover:bg-red-50 disabled:opacity-50">
+          {busy === 'delete' && <Loader2 className="h-4 w-4 animate-spin" />}
+          {cart.isTopUp ? t('Discard unpaid changes', '放弃未付款的修改') : t('Cancel this registration (not paid)', '取消此报名（未付款）')}
         </button>
       )}
     </Card>

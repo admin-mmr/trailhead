@@ -72,7 +72,7 @@ export default function AdminGalaClient() {
             <StatsTiles t={t} stats={g.detail.stats} capacity={ev.capacity} isTest={ev.isTest} />
             <ControlsCard t={t} lang={lang} ev={ev} busy={g.busy} act={g.act} />
             <RefundsCard t={t} lang={lang} refunds={g.detail.refunds} busy={g.busy} act={g.act} />
-            <OrdersTable t={t} lang={lang} slug={ev.slug} orders={g.detail.orders} />
+            <OrdersTable t={t} lang={lang} slug={ev.slug} orders={g.detail.orders} busy={g.busy} act={g.act} />
 
             {ev.isTest && (
               <section className="rounded-2xl border border-lantern-line bg-white p-5">
