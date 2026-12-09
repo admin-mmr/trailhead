@@ -3,6 +3,7 @@
 //
 //   hardCloseRegistration  status 'closed' + every unpaid order → 'expired'
 //   sendPayReminders       "please pay to confirm" to every payable draft
+//   cancelPendingOrder     one unpaid order → 'expired' (admin "Cancel")
 //
 // Callers MUST have passed requireAdmin().
 // ============================================================
@@ -12,7 +13,7 @@ import { sendEmail } from '@/lib/email/client'
 import { galaPayReminderEmailHtml } from '@/lib/email/templates'
 import { EMAIL_TYPES } from '@/lib/email/registry'
 import {
-  addOrderToken, canPayOrder, expireOrders, getAttendees, isRegistrationOpen, markReminded,
+  GalaError, addOrderToken, canPayOrder, expireOrders, getAttendees, getOrder, isRegistrationOpen, markReminded,
   ordersToRemind, paidAttendeeRows, setEventStatus, unpaidOrdersForHardClose, type GalaEventRow,
 } from '@/lib/db/gala'
 import { galaPageUrl } from './notify'
@@ -43,18 +44,49 @@ export async function hardCloseRegistration(ev: GalaEventRow): Promise<HardClose
   const paymentInFlight: string[] = []
 
   for (const o of unpaid) {
-    if (o.status === 'checkout' && o.sessionId) {
-      try {
-        await getStripe().checkout.sessions.expire(o.sessionId)
-      } catch {
-        const s = await getStripe().checkout.sessions.retrieve(o.sessionId).catch(() => null)
-        if (s?.status === 'complete') { paymentInFlight.push(o.orderId); continue }
-        // already expired at Stripe (or unknown) → nothing can be paid; expire ours
-      }
+    if (o.status === 'checkout' && o.sessionId && await closeStripeSession(o.sessionId) === 'complete') {
+      paymentInFlight.push(o.orderId); continue
     }
     toExpire.push(o.orderId)
   }
   return { expired: await expireOrders(toExpire), paymentInFlight }
+}
+
+/**
+ * Cancel the Stripe payment page so nothing more can be paid on it.
+ * 'complete' = the payer already finished: leave the order alone, the webhook
+ * will book it. Already expired (or unknown) at Stripe counts as closed.
+ */
+async function closeStripeSession(sessionId: string): Promise<'closed' | 'complete'> {
+  try {
+    await getStripe().checkout.sessions.expire(sessionId)
+  } catch {
+    const s = await getStripe().checkout.sessions.retrieve(sessionId).catch(() => null)
+    if (s?.status === 'complete') return 'complete'
+  }
+  return 'closed'
+}
+
+/**
+ * Admin "Cancel" on ONE unpaid order (draft, abandoned/live checkout, or
+ * waitlist): its payment page is cancelled at Stripe first, then the order is
+ * marked 'expired' — the row is kept for the record, it holds no seat, gets no
+ * reminders and can never be paid. stripe_session_id is kept (same reason as
+ * a hard close). Paid/cancelled/expired orders are refused.
+ */
+export async function cancelPendingOrder(ev: GalaEventRow, orderId: string): Promise<void> {
+  const o = await getOrder(orderId)
+  if (!o || o.eventId !== ev.id) {
+    throw new GalaError(404, { en: 'Order not found.', zh: '找不到此订单。' }, 'not_found')
+  }
+  if (!['draft', 'checkout', 'waitlist'].includes(o.status)) {
+    throw new GalaError(409, { en: 'Only unpaid registrations can be cancelled here.', zh: '这里只能取消未付款的报名。' }, 'not_pending')
+  }
+  if (o.status === 'checkout' && o.stripeSessionId && await closeStripeSession(o.stripeSessionId) === 'complete') {
+    throw new GalaError(409, { en: 'This payment just went through at Stripe — it will show as paid in a minute.',
+                               zh: '这笔付款刚刚在 Stripe 完成，一分钟后会显示为已付款。' }, 'payment_processing')
+  }
+  await expireOrders([orderId])
 }
 
 export interface ReminderResult {

@@ -35,8 +35,10 @@ export function StatsTiles(props: { t: T; stats: GalaStats; capacity: number; is
                + (s.refunded || s.refundFees ? ` · 已退款 −${usd(s.refunded)}（保留手续费 ${usd(s.refundFees)}）` : ''))} />
       <Tile tone={p.draft.orders + p.checkout.orders ? 'amber' : 'default'}
         label={t('Not paid yet', '未付款')} value={`${p.draft.people + p.checkout.people}`}
-        sub={t(`${p.draft.orders + p.checkout.orders} drafts · ${p.waitlist.people} waitlist · ${p.expired.people} expired`,
-               `${p.draft.orders + p.checkout.orders} 份草稿 · 候补 ${p.waitlist.people} 人 · 过期 ${p.expired.people} 人`)} />
+        sub={t(`${p.draft.orders + p.checkout.orders} drafts · ${p.waitlist.people} waitlist · ${p.expired.people} expired`
+               + (p.paidElsewhere.orders ? ` · ${p.paidElsewhere.orders} abandoned (paid on another order, not counted)` : ''),
+               `${p.draft.orders + p.checkout.orders} 份草稿 · 候补 ${p.waitlist.people} 人 · 过期 ${p.expired.people} 人`
+               + (p.paidElsewhere.orders ? ` · ${p.paidElsewhere.orders} 份已在另一单付款（不计入）` : ''))} />
     </div>
   )
 }

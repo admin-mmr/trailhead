@@ -11,6 +11,7 @@ import { isoToMysqlUtc } from '@/lib/gala-time'
 import { countSeatsTaken, rowToEvent, EVENT_COLUMNS } from './event'
 import { orderColumns, rowToOrder } from './cart-read'
 import { GalaError, type GalaEventRow, type GalaOrderRow } from './types'
+import { paidElsewhereSql } from './paid-elsewhere'
 
 /** Any event by slug, drafts included (admins can see hidden test events). */
 export async function getGalaEventForAdmin(slug: string): Promise<GalaEventRow> {
@@ -33,20 +34,22 @@ export interface GalaStats {
   refundFees:      number
   /** refunds Stripe refused — retry from the refunds list */
   refundsFailed:   number
-  /** unpaid, by status — orders and people */
-  pending:         Record<'draft' | 'checkout' | 'waitlist' | 'expired', { orders: number; people: number }>
+  /** unpaid, by status — orders and people. 'paidElsewhere' = abandoned carts of
+   *  people who already paid on another order (not counted as draft/checkout). */
+  pending:         Record<'draft' | 'checkout' | 'waitlist' | 'expired' | 'paidElsewhere', { orders: number; people: number }>
 }
 
 export async function getGalaStats(ev: GalaEventRow): Promise<GalaStats> {
   const [rows] = await pool.execute<RowDataPacket[]>(
-    `SELECT o.status,
+    `SELECT CASE WHEN o.status IN ('draft','checkout') AND ${paidElsewhereSql('o')} IS NOT NULL
+                 THEN 'paid_elsewhere' ELSE o.status END AS bucket,
             COUNT(DISTINCT o.order_id)                       AS orders,
             SUM(a.id IS NOT NULL AND a.cancelled_at IS NULL) AS people,
             SUM(a.price_type = 'member' AND a.cancelled_at IS NULL)    AS members,
             SUM(a.price_type = 'nonmember' AND a.cancelled_at IS NULL) AS nonmembers
        FROM gala_orders o LEFT JOIN gala_attendees a ON a.order_id = o.order_id
       WHERE o.event_id = ?
-      GROUP BY o.status`, [ev.id])
+      GROUP BY bucket`, [ev.id])
   const [money] = await pool.execute<RowDataPacket[]>(
     `SELECT COALESCE(SUM(ticket_total - credit_amount), 0) AS tickets, COALESCE(SUM(donation_amount), 0) AS donations
        FROM gala_orders WHERE event_id = ? AND status IN ('paid','cancelled') AND paid_at IS NOT NULL`, [ev.id])
@@ -54,7 +57,7 @@ export async function getGalaStats(ev: GalaEventRow): Promise<GalaStats> {
     `SELECT COALESCE(SUM(amount), 0) AS refunded, COALESCE(SUM(fee), 0) AS fees, SUM(status = 'failed') AS failed
        FROM gala_refunds WHERE event_id = ?`, [ev.id])
 
-  const by = new Map(rows.map(r => [String(r.status), r]))
+  const by = new Map(rows.map(r => [String(r.bucket), r]))
   const n = (s: string, k: string) => Number(by.get(s)?.[k] ?? 0)
   const pend = (s: string) => ({ orders: n(s, 'orders'), people: n(s, 'people') })
   return {
@@ -68,7 +71,8 @@ export async function getGalaStats(ev: GalaEventRow): Promise<GalaStats> {
     refunded:       Number(refunds[0]?.refunded ?? 0),
     refundFees:     Number(refunds[0]?.fees ?? 0),
     refundsFailed:  Number(refunds[0]?.failed ?? 0),
-    pending:        { draft: pend('draft'), checkout: pend('checkout'), waitlist: pend('waitlist'), expired: pend('expired') },
+    pending:        { draft: pend('draft'), checkout: pend('checkout'), waitlist: pend('waitlist'), expired: pend('expired'),
+                      paidElsewhere: pend('paid_elsewhere') },
   }
 }
 
@@ -77,6 +81,8 @@ export interface AdminOrder {
   status:        GalaOrderStatus
   /** a 'checkout' whose seat hold has lapsed (payment page abandoned) */
   holdLapsed:    boolean
+  /** unpaid, but this person already paid on this other order (abandoned first attempt) */
+  paidElsewhere: string | null
   isTopUp:       boolean
   parentOrderId: string | null
   firstName:     string
@@ -97,7 +103,8 @@ export async function listGalaOrders(ev: GalaEventRow): Promise<AdminOrder[]> {
   const [orders] = await pool.execute<RowDataPacket[]>(
     `SELECT ${orderColumns('o')},
             DATE_FORMAT(o.pay_reminder_sent_at, '%Y-%m-%dT%H:%i:%sZ') AS reminded_at,
-            (o.status = 'checkout' AND (o.checkout_expires_at IS NULL OR o.checkout_expires_at <= UTC_TIMESTAMP())) AS hold_lapsed
+            (o.status = 'checkout' AND (o.checkout_expires_at IS NULL OR o.checkout_expires_at <= UTC_TIMESTAMP())) AS hold_lapsed,
+            CASE WHEN o.status IN ('draft','checkout') THEN ${paidElsewhereSql('o')} END AS paid_elsewhere
        FROM gala_orders o WHERE o.event_id = ? ORDER BY o.created_at DESC`, [ev.id])
   const [people] = await pool.execute<RowDataPacket[]>(
     `SELECT a.order_id, a.first_name, a.last_name, a.email, a.member_id, a.price_type, a.price,
@@ -116,6 +123,7 @@ export async function listGalaOrders(ev: GalaEventRow): Promise<AdminOrder[]> {
     const o: GalaOrderRow = rowToOrder(r)
     return {
       orderId: o.orderId, status: o.status, holdLapsed: Number(r.hold_lapsed) === 1,
+      paidElsewhere: r.paid_elsewhere ?? null,
       isTopUp: o.parentOrderId != null, parentOrderId: o.parentOrderId,
       firstName: o.firstName, lastName: o.lastName, email: o.email, wechatId: o.wechatId, team: o.team,
       ownerMemberId: o.ownerMemberId, donation: o.donation, total: o.total,
@@ -198,7 +206,8 @@ export async function expireOrders(orderIds: string[]): Promise<number> {
   return Number((res as { affectedRows?: number }).affectedRows ?? 0)
 }
 
-/** Unpaid drafts worth reminding: has an email and at least one attendee. */
+/** Unpaid drafts worth reminding: has an email, at least one attendee, and the
+ *  person has NOT already paid on another order (see paid-elsewhere.ts). */
 export async function ordersToRemind(ev: GalaEventRow): Promise<(GalaOrderRow & { remindedAt: string | null })[]> {
   const [rows] = await pool.execute<RowDataPacket[]>(
     `SELECT ${orderColumns('o')},
@@ -207,7 +216,8 @@ export async function ordersToRemind(ev: GalaEventRow): Promise<(GalaOrderRow & 
       WHERE o.event_id = ? AND o.email <> ''
         AND (o.status = 'draft'
              OR (o.status = 'checkout' AND (o.checkout_expires_at IS NULL OR o.checkout_expires_at <= UTC_TIMESTAMP())))
-        AND EXISTS (SELECT 1 FROM gala_attendees a WHERE a.order_id = o.order_id)`, [ev.id])
+        AND EXISTS (SELECT 1 FROM gala_attendees a WHERE a.order_id = o.order_id)
+        AND ${paidElsewhereSql('o')} IS NULL`, [ev.id])
   return rows.map(r => ({ ...rowToOrder(r), remindedAt: r.reminded_at ?? null }))
 }
 
