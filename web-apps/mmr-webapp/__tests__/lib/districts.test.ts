@@ -9,7 +9,7 @@ describe('district list', () => {
 
   it.each([
     'NYC', 'NJ', 'Nassau', 'Bronx', 'Suffolk County', 'Great Neck Long Island',
-    'Mineola, Nassau County, Long Island', 'manhattan', ' Manhattan', 'New Jersey (excl.JC)',
+    'Mineola, Nassau County, Long Island', 'New Jersey', 'manhattan', ' Manhattan', 'New Jersey (excl.JC)',
   ])('rejects the merged / free-text value %p', v => {
     const r = districtSchema.safeParse(v)
     expect(r.success).toBe(false)
