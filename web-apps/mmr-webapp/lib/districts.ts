@@ -5,7 +5,9 @@
  * the API schemas that validate what they submit. Free text was the source of
  * one-off spellings ('NYC', 'NJ', 'Nassau', 'Suffolk County', …) that each
  * became their own district in counts; those rows were merged into these names
- * on 12-08 (revert: db/archive/REVERT_district_cleanup_20261208.sql).
+ * on 12-08 (revert: db/archive/REVERT_district_cleanup_20261208.sql), and
+ * 'New Jersey' was merged into 'New Jersey (excl. JC)' the same day
+ * (revert: db/archive/REVERT_district_merge_nj_20261208.sql).
  *
  * `value` is what is stored in the DB — never change one without migrating the
  * rows that hold it. Ordered by member count, largest first.
@@ -19,7 +21,6 @@ export const DISTRICTS = [
   { value: 'Great Neck',            zh: '大颈' },
   { value: 'New Jersey (excl. JC)', zh: '新泽西（不含泽西市）' },
   { value: 'Brooklyn',              zh: '布鲁克林' },
-  { value: 'New Jersey',            zh: '新泽西' },
   { value: 'Westchester',           zh: '威彻斯特' },
   { value: 'Connecticut',           zh: '康涅狄格' },
   { value: 'Jersey City',           zh: '泽西市' },

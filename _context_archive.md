@@ -1,3 +1,7 @@
+### 12-08 15:10 UTC — Districts cleaned up + fixed list in join/profile
+Changed: PROD DATA — 10 members re-districted (NYC/Bronx→Manhattan, NJ→New Jersey (excl. JC), Nassau/Suffolk County/Mineola…→Long Island, Great Neck Long Island→Great Neck); revert `db/archive/REVERT_district_cleanup_20261208.sql`. `lib/districts.ts` (11 values) + `components/member/DistrictSelect.tsx` replace free text in `/join` + profile; enroll, payments/submit, members/me validate via `districtSchema`.
+Status: jest 1437 + tsc + lint + build green; join dropdown browser-checked (no submit). Next: decide whether 'New Jersey' and 'New Jersey (excl. JC)' should merge.
+
 ### 12-08 15:00 UTC — Gala form: Team auto-filled from District
 Changed: `teamFromDistrict()` maps `members.District` → gala Team; prefilled for signed-in members (`me.team`) and for anonymous registrants once ID + last name match (`check-members` now returns `teams[]`, matched rows only); never overwrites a picked team.
 Status: jest 1426 + tsc + lint + build green; not browser-checked; PR #81 (merged with main; all 11 `lib/districts.ts` values map). Next: merge.
