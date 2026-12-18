@@ -28,8 +28,10 @@ function lineItems(ev: GalaEventRow, f: FrozenCheckout): Stripe.Checkout.Session
   } else {
     const members = f.attendees.filter(a => a.priceType === 'member').length
     const others  = f.attendees.filter(a => a.priceType === 'nonmember').length
+    const youth   = f.attendees.filter(a => a.priceType === 'youth').length
     if (members) line(members, toCents(ev.memberPrice), 'member ticket 会员票')
     if (others)  line(others, toCents(ev.nonmemberPrice), 'non-member ticket 非会员票')
+    if (youth)   line(youth, toCents(ev.youthPrice), 'youth ticket (5–17) 青少年票')
   }
   if (f.order.donation > 0) {
     items.push({ quantity: 1, price_data: {

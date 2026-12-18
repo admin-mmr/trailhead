@@ -10,6 +10,8 @@ jest.mock('next/server', () => ({ NextResponse: { json: jest.fn((body: unknown, 
 
 import { cartTotals, priceFor, toCents } from '@/lib/gala-shared'
 import { checkMembers, normalizeMemberId } from '@/lib/db/gala/members'
+import { repriceAttendees } from '@/lib/db/gala/checkout'
+import type { GalaAttendeeRow, GalaEventRow } from '@/lib/db/gala/types'
 import { teamFromDistrict, GALA_TEAMS } from '@/lib/gala-shared'
 import { DISTRICTS } from '@/lib/districts'
 import { CartSchema, getCaller, withGala } from '@/lib/gala/route-helpers'
@@ -18,7 +20,7 @@ import { pool } from '@/lib/db/connection'
 import { getSession } from '@/lib/auth/session'
 import { getRequiredTier } from '@/lib/access'
 
-const prices = { member: 60, nonmember: 70 }
+const prices = { member: 60, nonmember: 70, youth: 30 }
 
 describe('priceFor / cartTotals', () => {
   it('only a verified member gets the member price', () => {
@@ -30,12 +32,43 @@ describe('priceFor / cartTotals', () => {
 
   it('sums tickets and donation exactly, in cents', () => {
     const t = cartTotals([priceFor('member', prices), priceFor('member', prices), priceFor('unverified', prices)], 25.1)
-    expect(t).toEqual({ memberCount: 2, nonmemberCount: 1, ticketTotal: 190, total: 215.1 })
+    expect(t).toEqual({ memberCount: 2, nonmemberCount: 1, youthCount: 0, ticketTotal: 190, total: 215.1 })
     expect(toCents(t.total)).toBe(21510)
+  })
+
+  it('a youth (5–17) pays the youth price, member or not', () => {
+    for (const c of ['member', 'nonmember', 'unverified', 'inactive'] as const) {
+      expect(priceFor(c, prices, 'youth')).toEqual({ priceType: 'youth', price: 30 })
+    }
+    expect(priceFor('member', prices, 'adult')).toEqual({ priceType: 'member', price: 60 })
+    const t = cartTotals([priceFor('member', prices), priceFor('nonmember', prices, 'youth')], 0)
+    expect(t).toEqual({ memberCount: 1, nonmemberCount: 0, youthCount: 1, ticketTotal: 90, total: 90 })
+  })
+
+  it('the cart API accepts adult/youth ages but never under5 (no ticket)', () => {
+    const base = { firstName: 'W', lastName: 'C', email: 'w@example.com', donation: 0 }
+    const guest = { firstName: 'M', lastName: 'C' }
+    expect(CartSchema.safeParse({ ...base, guests: [{ ...guest, ageGroup: 'youth' }] }).success).toBe(true)
+    expect(CartSchema.safeParse({ ...base, guests: [guest] }).success).toBe(true)
+    expect(CartSchema.safeParse({ ...base, guests: [{ ...guest, ageGroup: 'under5' }] }).success).toBe(false)
   })
 
   it('ignores a negative donation', () => {
     expect(cartTotals([priceFor('member', prices)], -5).total).toBe(60)
+  })
+})
+
+describe('repriceAttendees (checkout)', () => {
+  it('keeps a youth ticket youth, and re-checks adults against current status', async () => {
+    ;(pool.execute as jest.Mock).mockReset().mockResolvedValueOnce([[{ MemberID: 'A0001' }]])
+    const ev = { memberPrice: 60, nonmemberPrice: 70, youthPrice: 30 } as GalaEventRow
+    const base = { isRegistrant: false, firstName: 'X', lastName: 'Y', email: null }
+    const out = await repriceAttendees(ev, [
+      { ...base, position: 1, memberId: 'A0001', priceType: 'member', price: 60 },
+      { ...base, position: 2, memberId: 'A0002', priceType: 'member', price: 60 },   // lapsed since saving
+      { ...base, position: 3, memberId: 'A0001', priceType: 'youth',  price: 30 },
+    ] as GalaAttendeeRow[])
+    expect(out.map(a => [a.priceType, a.price])).toEqual([['member', 60], ['nonmember', 70], ['youth', 30]])
   })
 })
 

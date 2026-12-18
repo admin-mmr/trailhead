@@ -7,7 +7,7 @@
 // ============================================================
 
 import type { MemberCheck, CartInput } from '@/lib/gala-shared'
-import { priceFor, replacementsOk } from '@/lib/gala-shared'
+import { eventPrices, priceFor, replacementsOk, type TicketAge } from '@/lib/gala-shared'
 import { pool } from '@/lib/db/connection'
 import { assertNotAlreadyRegistered, assertNoDuplicatesInCart, checkMembers, getSessionMemberProfile, type MemberClaim } from './members'
 import { addOrderToken, countPaidGuests, findRegistration, getAttendees, getOrder, newOrderId, toCartView } from './cart-read'
@@ -76,10 +76,11 @@ export async function saveCart(ev: GalaEventRow, caller: GalaCaller, input: Cart
   // ── Attendees (registrant first, unless this is a top-up) + member checks ──
   const people = [
     ...(isTopUp ? [] : [{ firstName: contact.firstName, lastName: contact.lastName, email: null as string | null,
-                          claim: registrantClaim, isRegistrant: true }]),
+                          claim: registrantClaim, isRegistrant: true, age: 'adult' as TicketAge }]),
     ...input.guests.map(g => ({
       firstName: g.firstName.trim(), lastName: g.lastName.trim(), email: g.email?.trim() || null,
       claim: { memberId: g.memberId, lastName: g.lastName } as MemberClaim, isRegistrant: false,
+      age: (g.ageGroup ?? 'adult') as TicketAge,
     })),
   ]
   const results = await checkMembers(people.map(p => p.claim))
@@ -91,10 +92,10 @@ export async function saveCart(ev: GalaEventRow, caller: GalaCaller, input: Cart
     await assertNotAlreadyRegistered(ev.id, keyed, open?.orderId ?? '')
   }
 
-  const prices = { member: ev.memberPrice, nonmember: ev.nonmemberPrice }
+  const prices = eventPrices(ev)
   const attendees: GalaAttendeeRow[] = people.map((p, i) => ({
     position: i + 1, isRegistrant: p.isRegistrant, firstName: p.firstName, lastName: p.lastName, email: p.email,
-    memberId: results[i].memberId, ...priceFor(results[i].check, prices),
+    memberId: results[i].memberId, ...priceFor(results[i].check, prices, p.age),
   }))
   const checks: MemberCheck[] = results.map(r => r.check)
 

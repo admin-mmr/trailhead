@@ -37,7 +37,7 @@ const PAST = '2000-01-01T00:00:00Z'
 const EV: GalaEventRow = {
   id: 1, slug: 'gala-2027', titleEn: 'Gala', titleZh: null, eventDate: '2999-02-13', startTime: null, endTime: null,
   venueName: null, venueAddress: null, highlightsUrl: null, closesAt: FUTURE, capacity: 250,
-  memberPrice: 60, nonmemberPrice: 70, maxGuests: 6, status: 'open', isTest: false, cancelDeadline: FUTURE,
+  memberPrice: 60, nonmemberPrice: 70, youthPrice: 30, maxGuests: 6, status: 'open', isTest: false, cancelDeadline: FUTURE,
 }
 const CALLER = { memberId: null, token: 'x'.repeat(43) }
 

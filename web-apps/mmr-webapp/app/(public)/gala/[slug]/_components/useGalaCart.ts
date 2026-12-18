@@ -1,9 +1,25 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { galaTokenKey, type GalaCancelRequest, type GalaCancelResult, type GalaCartResponse } from '@/lib/gala-shared'
+import { galaTokenKey, type AgeGroup, type GalaCancelRequest, type GalaCancelResult, type GalaCartResponse } from '@/lib/gala-shared'
 
-export interface GuestForm { firstName: string; lastName: string; memberId: string; email: string }
+/** ageGroup '' = not chosen yet (required before saving) */
+export interface GuestForm { firstName: string; lastName: string; memberId: string; email: string; ageGroup: AgeGroup | '' }
+
+/**
+ * Guests the form can't save yet: an age group must be picked, and a child
+ * under 5 needs no ticket (the row says so and asks to remove it).
+ */
+export function guestAgeProblem(guests: GuestForm[]): { en: string; zh: string } | null {
+  if (guests.some(g => g.ageGroup === 'under5')) {
+    return { en: 'Children under 5 don’t need to register — just bring them. Please remove them from the guest list.',
+             zh: '5岁以下儿童无需报名，可直接带来年会。请从来宾名单中删除。' }
+  }
+  if (guests.some(g => !g.ageGroup)) {
+    return { en: 'Please choose an age group for every guest.', zh: '请为每位来宾选择年龄段。' }
+  }
+  return null
+}
 export interface CartForm {
   firstName: string
   lastName:  string
@@ -58,7 +74,8 @@ function formFromResponse(d: GalaCartResponse): CartForm {
       firstName: c.firstName, lastName: c.lastName, email: c.email, wechatId: c.wechatId ?? '',
       team: c.team ?? '', memberId: c.attendees.find(a => a.isRegistrant)?.memberId ?? '',
       guests: c.attendees.filter(a => !a.isRegistrant)
-        .map(a => ({ firstName: a.firstName, lastName: a.lastName, memberId: a.memberId ?? '', email: a.email ?? '' })),
+        .map(a => ({ firstName: a.firstName, lastName: a.lastName, memberId: a.memberId ?? '', email: a.email ?? '',
+                      ageGroup: (a.priceType === 'youth' ? 'youth' : 'adult') as AgeGroup })),
       donation: c.donation ? String(c.donation) : '',
       removeGuests: c.removals.map(r => `${r.orderId}#${r.position}`),
     }
@@ -131,7 +148,8 @@ export function useGalaCart(slug: string) {
   const body = useCallback(() => JSON.stringify({
     firstName: form.firstName, lastName: form.lastName, email: form.email,
     wechatId: form.wechatId || null, team: form.team || null, memberId: form.memberId || null,
-    guests: form.guests.map(g => ({ ...g, memberId: g.memberId || null, email: g.email.trim() || null })),
+    guests: form.guests.map(g => ({ ...g, memberId: g.memberId || null, email: g.email.trim() || null,
+                                    ageGroup: g.ageGroup === 'youth' ? 'youth' : 'adult' })),
     donation: Math.max(0, Math.round((parseFloat(form.donation) || 0) * 100) / 100),
     removeGuests: form.removeGuests.map(k => {
       const [orderId, position] = k.split('#')
@@ -141,6 +159,8 @@ export function useGalaCart(slug: string) {
 
   /** Save the draft. Resolves true on success. */
   const save = useCallback(async (): Promise<boolean> => {
+    const ageProblem = guestAgeProblem(form.guests)
+    if (ageProblem) { setError(ageProblem); return false }
     setBusy('save'); setError(null)
     try {
       const res = await fetch(`/api/gala/${slug}/cart`, { method: 'PUT', headers: headers(), body: body() })
@@ -152,7 +172,7 @@ export function useGalaCart(slug: string) {
     } catch {
       setError({ en: 'Network error — your changes were not saved.', zh: '网络错误，修改未保存。' }); return false
     } finally { setBusy(null) }
-  }, [slug, headers, body, apply])
+  }, [slug, headers, body, apply, form.guests])
 
   /**
    * Save (if needed), then pay. A real event opens Stripe Checkout; a TEST-RUN

@@ -22,7 +22,7 @@ export const EVENT_COLUMNS = `
   venue_name, venue_address, highlights_url,
   DATE_FORMAT(registration_closes_at, '%Y-%m-%dT%H:%i:%sZ') AS registration_closes_at,
   DATE_FORMAT(cancel_deadline, '%Y-%m-%dT%H:%i:%sZ')        AS cancel_deadline,
-  capacity, member_price, nonmember_price, max_guests, status, is_test`
+  capacity, member_price, nonmember_price, youth_price, max_guests, status, is_test`
 
 export function rowToEvent(r: RowDataPacket): GalaEventRow {
   return {
@@ -41,6 +41,7 @@ export function rowToEvent(r: RowDataPacket): GalaEventRow {
     capacity:             Number(r.capacity),
     memberPrice:          Number(r.member_price),
     nonmemberPrice:       Number(r.nonmember_price),
+    youthPrice:           Number(r.youth_price),
     maxGuests:            Number(r.max_guests),
     status:               r.status,
     isTest:               Number(r.is_test) === 1,
@@ -143,6 +144,7 @@ export function toPublicEvent(ev: GalaEventRow, seatsTaken: number): GalaEventPu
     seatsLeft:            Math.max(0, ev.capacity - seatsTaken),
     memberPrice:          ev.memberPrice,
     nonmemberPrice:       ev.nonmemberPrice,
+    youthPrice:           ev.youthPrice,
     maxGuests:            ev.maxGuests,
     registrationOpen:     isRegistrationOpen(ev),
     hardClosed:           ev.status === 'closed',

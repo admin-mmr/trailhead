@@ -9,7 +9,7 @@
 
 import type { RowDataPacket } from 'mysql2/promise'
 import { pool } from '@/lib/db/connection'
-import { cartTotals, changeTotals, priceFor } from '@/lib/gala-shared'
+import { cartTotals, changeTotals, eventPrices, priceFor } from '@/lib/gala-shared'
 import { canPayOrder, countSeatsTaken, lockGalaEvent } from './event'
 import { assertNoDuplicatesInCart, assertNotAlreadyRegistered } from './members'
 import { findRegistration, getAttendees, getOrder } from './cart-read'
@@ -38,10 +38,12 @@ export async function repriceAttendees(ev: GalaEventRow, attendees: GalaAttendee
         WHERE MemberID IN (${ids.map(() => '?').join(',')}) AND Status IN ('active','lifetime')`, ids)
     rows.forEach(r => active.add(String(r.MemberID).toUpperCase()))
   }
-  const prices = { member: ev.memberPrice, nonmember: ev.nonmemberPrice }
+  const prices = eventPrices(ev)
+  // A youth ticket stays youth (the age group is stored as the price type).
   return attendees.map(a => ({
     ...a,
-    ...priceFor(a.memberId && active.has(a.memberId.toUpperCase()) ? 'member' : 'nonmember', prices),
+    ...priceFor(a.memberId && active.has(a.memberId.toUpperCase()) ? 'member' : 'nonmember', prices,
+                a.priceType === 'youth' ? 'youth' : 'adult'),
   }))
 }
 

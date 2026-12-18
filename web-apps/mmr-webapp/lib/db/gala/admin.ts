@@ -27,6 +27,8 @@ export interface GalaStats {
   paidPeople:      number
   paidMembers:     number
   paidNonmembers:  number
+  /** youth tickets (5–17) */
+  paidYouth:       number
   ticketRevenue:   number
   donations:       number
   /** ticket money given back (incl. refunds still being sent), and the $5 fees kept */
@@ -46,7 +48,8 @@ export async function getGalaStats(ev: GalaEventRow): Promise<GalaStats> {
             COUNT(DISTINCT o.order_id)                       AS orders,
             SUM(a.id IS NOT NULL AND a.cancelled_at IS NULL) AS people,
             SUM(a.price_type = 'member' AND a.cancelled_at IS NULL)    AS members,
-            SUM(a.price_type = 'nonmember' AND a.cancelled_at IS NULL) AS nonmembers
+            SUM(a.price_type = 'nonmember' AND a.cancelled_at IS NULL) AS nonmembers,
+            SUM(a.price_type = 'youth' AND a.cancelled_at IS NULL)     AS youth
        FROM gala_orders o LEFT JOIN gala_attendees a ON a.order_id = o.order_id
       WHERE o.event_id = ?
       GROUP BY bucket`, [ev.id])
@@ -66,6 +69,7 @@ export async function getGalaStats(ev: GalaEventRow): Promise<GalaStats> {
     paidPeople:     n('paid', 'people'),
     paidMembers:    n('paid', 'members'),
     paidNonmembers: n('paid', 'nonmembers'),
+    paidYouth:      n('paid', 'youth'),
     ticketRevenue:  Number(money[0]?.tickets ?? 0),
     donations:      Number(money[0]?.donations ?? 0),
     refunded:       Number(refunds[0]?.refunded ?? 0),
