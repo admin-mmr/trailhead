@@ -1,14 +1,20 @@
 'use client'
 
 import { Plus, Repeat, Trash2, Undo2 } from 'lucide-react'
-import { GALA_LIMITS, type MemberCheck } from '@/lib/gala-shared'
+import { GALA_LIMITS, priceTypeLabel, type AgeGroup, type MemberCheck, type PriceType } from '@/lib/gala-shared'
 import type { CartForm, GuestForm } from './useGalaCart'
 import { Card, Field, LookupLink, inputCls } from './fields'
 import { GuestMemberPicker } from './GuestMemberPicker'
 
-export interface PaidGuest { key: string; firstName: string; lastName: string; priceType: 'member' | 'nonmember'; price: number }
+export interface PaidGuest { key: string; firstName: string; lastName: string; priceType: PriceType; price: number }
 
-const BLANK: GuestForm = { firstName: '', lastName: '', memberId: '', email: '' }
+const BLANK: GuestForm = { firstName: '', lastName: '', memberId: '', email: '', ageGroup: '' }
+
+const AGES: { value: AgeGroup; en: string; zh: string }[] = [
+  { value: 'adult',  en: '18 and over',          zh: '18岁以上（含18岁）' },
+  { value: 'youth',  en: '5 to 17',              zh: '5岁到18岁（含5岁）' },
+  { value: 'under5', en: 'Under 5',              zh: '小于5岁' },
+]
 
 export function CheckBadge(props: { check: MemberCheck | undefined; t: (en: string, zh: string) => string }) {
   const { check, t } = props
@@ -28,6 +34,8 @@ export function GuestsSection(props: {
   form: CartForm
   update: (p: Partial<CartForm>) => void
   maxGuests: number
+  /** price for guests aged 5–17 */
+  youthPrice: number
   /** live member checks, aligned with form.guests (undefined while checking) */
   checks?: (MemberCheck | undefined)[]
   isTopUp: boolean
@@ -38,7 +46,7 @@ export function GuestsSection(props: {
   /** signed-in member: offer the member search (name · ID · district) */
   signedIn?: boolean
 }) {
-  const { t, form, update, maxGuests, checks, isTopUp, paidGuests = [], canAdd = true, signedIn = false } = props
+  const { t, form, update, maxGuests, youthPrice, checks, isTopUp, paidGuests = [], canAdd = true, signedIn = false } = props
   const removing = new Set(form.removeGuests)
   // No refunds (12-07): a paid guest can only be REPLACED. Marking one for a
   // change opens a blank row for the new guest; the server refuses an edit
@@ -67,7 +75,7 @@ export function GuestsSection(props: {
                 <li key={p.key} className={`flex items-center justify-between rounded-xl border px-3 py-2 text-sm
                     ${gone ? 'border-amber-200 bg-amber-50' : 'border-lantern-line'}`}>
                   <span className={gone ? 'line-through text-lantern-ink-soft' : ''}>
-                    {p.firstName} {p.lastName} · {p.priceType === 'member' ? t('member', '会员') : t('non-member', '非会员')} ${p.price}
+                    {p.firstName} {p.lastName} · {(l => t(l.en, l.zh))(priceTypeLabel(p.priceType))} ${p.price}
                   </span>
                   <button type="button" onClick={() => toggleRemove(p.key)}
                     disabled={!gone && !canAdd}
@@ -107,11 +115,38 @@ export function GuestsSection(props: {
                 </button>
               </div>
             </div>
-            {signedIn && (
+            {signedIn && g.ageGroup !== 'under5' && (
               <GuestMemberPicker t={t}
                 onPick={m => setGuest(i, { firstName: m.firstName, lastName: m.lastName, memberId: m.memberId })} />
             )}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <Field label={t('Age', '年龄')} required>
+              <div role="radiogroup" className="flex flex-wrap gap-2 mb-3">
+                {AGES.map(a => (
+                  <label key={a.value}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-sm cursor-pointer
+                      ${g.ageGroup === a.value ? 'border-brand-crimson bg-red-50 text-brand-crimson' : 'border-lantern-line'}`}>
+                    <input type="radio" className="sr-only" name={`guest-age-${i}`} value={a.value}
+                      checked={g.ageGroup === a.value} onChange={() => setGuest(i, { ageGroup: a.value })} />
+                    {t(a.en, a.zh)}
+                  </label>
+                ))}
+              </div>
+            </Field>
+            {g.ageGroup === 'under5' && (
+              <div className="mb-3 rounded-xl bg-emerald-50 text-emerald-800 text-sm px-3 py-2 flex items-center justify-between gap-3">
+                <span>{t('Children under 5 don’t need to register — just bring them to the gala.',
+                         '5岁以下儿童无需报名，可直接带来年会。')}</span>
+                <button type="button" onClick={() => remove(i)} className="shrink-0 underline font-medium">
+                  {t('Remove', '删除')}
+                </button>
+              </div>
+            )}
+            {g.ageGroup === 'youth' && (
+              <p className="mb-3 text-xs text-lantern-ink-soft">
+                {t(`Youth ticket $${youthPrice} (half price), member or not.`, `青少年半价票 $${youthPrice}（会员非会员同价）。`)}
+              </p>
+            )}
+            {g.ageGroup !== 'under5' && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Field label={t('First name', '名')} required>
                 <input className={inputCls} value={g.firstName} maxLength={GALA_LIMITS.nameMax}
                   onChange={e => setGuest(i, { firstName: e.target.value })} />
@@ -123,7 +158,7 @@ export function GuestsSection(props: {
               <Field label={t('Member ID (if member)', '会员号（会员填写）')}>
                 <input className={inputCls} value={g.memberId} maxLength={GALA_LIMITS.memberIdMax} placeholder="A0123"
                   onChange={e => setGuest(i, { memberId: e.target.value })} />
-                {g.memberId.trim() && checks?.[i] && <div className="mt-1.5"><CheckBadge check={checks[i]} t={t} /></div>}
+                {g.ageGroup !== 'youth' && g.memberId.trim() && checks?.[i] && <div className="mt-1.5"><CheckBadge check={checks[i]} t={t} /></div>}
                 {!g.memberId.trim() && <LookupLink t={t} />}
               </Field>
               <Field label={t('Email (optional)', '邮箱（选填）')}>
@@ -131,7 +166,7 @@ export function GuestsSection(props: {
                   maxLength={GALA_LIMITS.emailMax} placeholder="name@example.com"
                   onChange={e => setGuest(i, { email: e.target.value })} />
               </Field>
-            </div>
+            </div>}
           </div>
         ))}
       </div>

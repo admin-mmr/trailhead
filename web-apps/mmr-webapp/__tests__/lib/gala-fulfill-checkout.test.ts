@@ -72,7 +72,7 @@ describe('fulfillGalaOrder', () => {
 describe('beginCheckout capacity', () => {
   const EV: GalaEventRow = {
     id: 1, slug: 'gala-2027', titleEn: 'Gala', titleZh: null, eventDate: '2999-02-13', startTime: null, endTime: null, venueName: null, venueAddress: null, highlightsUrl: null,
-    closesAt: '2999-01-16T04:59:59Z', capacity: 250, memberPrice: 60, nonmemberPrice: 70, maxGuests: 6, status: 'open', isTest: false, cancelDeadline: null,
+    closesAt: '2999-01-16T04:59:59Z', capacity: 250, memberPrice: 60, nonmemberPrice: 70, youthPrice: 30, maxGuests: 6, status: 'open', isTest: false, cancelDeadline: null,
   }
 
   it('throws code=full and rolls back when the hold would exceed capacity', async () => {
@@ -107,7 +107,7 @@ describe('beginCheckout capacity', () => {
 describe('test runs', () => {
   const REAL: GalaEventRow = {
     id: 1, slug: 'gala-2027', titleEn: 'Gala', titleZh: null, eventDate: '2999-02-13', startTime: null, endTime: null, venueName: null, venueAddress: null, highlightsUrl: null,
-    closesAt: '2999-01-16T04:59:59Z', capacity: 250, memberPrice: 60, nonmemberPrice: 70, maxGuests: 6,
+    closesAt: '2999-01-16T04:59:59Z', capacity: 250, memberPrice: 60, nonmemberPrice: 70, youthPrice: 30, maxGuests: 6,
     status: 'open', isTest: false, cancelDeadline: null,
   }
   const TEST: GalaEventRow = { ...REAL, id: 2, slug: 'gala-2027-test', isTest: true }

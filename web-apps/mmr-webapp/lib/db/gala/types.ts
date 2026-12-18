@@ -42,6 +42,7 @@ export interface GalaEventRow {
   capacity:             number
   memberPrice:          number
   nonmemberPrice:       number
+  youthPrice:           number
   maxGuests:            number
   status:               'draft' | 'open' | 'closed'
   /** rehearsal event: simulated payment, no money, everything marked TEST */

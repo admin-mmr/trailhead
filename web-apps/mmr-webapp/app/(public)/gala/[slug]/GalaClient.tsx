@@ -150,7 +150,7 @@ export default function GalaClient({ slug }: { slug: string }) {
               <RegistrantSection t={t} lang={lang} form={g.form} update={g.update}
                 signedIn={signedIn} meActive={me?.active ?? null} check={registrantCheck} />
             )}
-            <GuestsSection t={t} form={g.form} update={g.update} maxGuests={guestRoom}
+            <GuestsSection t={t} form={g.form} update={g.update} maxGuests={guestRoom} youthPrice={ev.youthPrice}
               checks={guestChecks} isTopUp={isTopUp} paidGuests={isTopUp ? paidGuestList : []}
               canAdd={!isTopUp || ev.registrationOpen} signedIn={signedIn} />
             <SummaryPanel t={t} ev={ev} form={g.form} update={g.update} cart={cart} dirty={g.dirty}

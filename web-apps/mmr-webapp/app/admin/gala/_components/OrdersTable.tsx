@@ -4,6 +4,7 @@ import { Fragment, useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, Download } from 'lucide-react'
 import type { AdminOrder } from '@/lib/db/gala/admin'
 import { formatNY } from '@/lib/gala-time'
+import { priceTypeLabel } from '@/lib/gala-shared'
 
 type T = (en: string, zh: string) => string
 type Filter = 'all' | 'paid' | 'unpaid' | 'waitlist' | 'expired' | 'cancelled'
@@ -128,7 +129,7 @@ export function OrdersTable(props: {
                               {a.cancelled && <span className="text-red-700 font-medium">{t('cancelled', '已取消')}</span>}
                               <span className="text-lantern-ink-soft">{a.memberId ?? t('non-member', '非会员')}</span>
                               {a.email && <span className="text-lantern-ink-soft">{a.email}</span>}
-                              <span className="text-lantern-ink-soft">{a.priceType === 'member' ? t('member price', '会员价') : t('non-member price', '非会员价')} ${a.price}</span>
+                              <span className="text-lantern-ink-soft">{(l => t(l.en, l.zh))(priceTypeLabel(a.priceType))} ${a.price}</span>
                             </li>
                           ))}
                         </ul>

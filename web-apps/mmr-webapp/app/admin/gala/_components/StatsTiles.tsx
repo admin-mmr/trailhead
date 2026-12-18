@@ -22,8 +22,8 @@ export function StatsTiles(props: { t: T; stats: GalaStats; capacity: number; is
   return (
     <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
       <Tile label={t('Registered (paid)', '已报名（已付款）')} value={`${s.paidPeople}`}
-        sub={t(`${s.paidMembers} members · ${s.paidNonmembers} non-members · ${s.paidOrders} orders`,
-               `会员 ${s.paidMembers} · 非会员 ${s.paidNonmembers} · ${s.paidOrders} 单`)} />
+        sub={t(`${s.paidMembers} members · ${s.paidNonmembers} non-members · ${s.paidYouth} youth · ${s.paidOrders} orders`,
+               `会员 ${s.paidMembers} · 非会员 ${s.paidNonmembers} · 青少年 ${s.paidYouth} · ${s.paidOrders} 单`)} />
       <Tile label={t('Seats taken', '已占名额')} value={`${s.seatsTaken} / ${capacity}`}
         sub={t('paid + payment pages open now', '已付款 + 正在付款')} />
       <Tile tone={isTest ? 'muted' : 'default'}

@@ -52,6 +52,8 @@ export function EventHeader(props: { ev: GalaEventPublic; lang: string; t: (en: 
 
       <p className="mt-3 text-lantern-ink-soft">
         {t('Member', '会员')} {money(ev.memberPrice)} / {t('Non-member', '非会员')} {money(ev.nonmemberPrice)}
+        {' · '}{t('Age 5–17', '5–17岁')} {money(ev.youthPrice)}
+        {' · '}{t('Under 5 free, no registration needed', '5岁以下免费，无需报名')}
       </p>
       <p className="mt-1 text-sm text-lantern-ink-soft">
         {ev.registrationOpen

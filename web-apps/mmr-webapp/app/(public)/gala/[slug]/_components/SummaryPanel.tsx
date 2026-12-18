@@ -1,8 +1,8 @@
 'use client'
 
 import { Loader2 } from 'lucide-react'
-import { cartTotals, changeTotals, priceFor, type GalaCartView, type GalaEventPublic, type MemberCheck } from '@/lib/gala-shared'
-import type { CartForm } from './useGalaCart'
+import { cartTotals, changeTotals, eventPrices, priceFor, type GalaCartView, type GalaEventPublic, type MemberCheck, type TicketAge } from '@/lib/gala-shared'
+import type { CartForm, GuestForm } from './useGalaCart'
 import { Card, Field, inputCls, money } from './fields'
 
 export interface LiveChecks { registrant?: MemberCheck; guests: (MemberCheck | undefined)[]; pending: boolean }
@@ -12,18 +12,27 @@ function priceClass(memberId: string, check: MemberCheck | undefined): MemberChe
   return check ?? (memberId.trim() ? 'member' : 'nonmember')
 }
 
+/** Guests that buy a ticket (under-5s don't), with the age their price uses ('' counts as adult until chosen). */
+function ticketGuests(form: CartForm, live: LiveChecks): { check: MemberCheck; age: TicketAge }[] {
+  return form.guests
+    .map((g: GuestForm, i) => ({ g, check: priceClass(g.memberId, live.guests[i]) }))
+    .filter(x => x.g.ageGroup !== 'under5')
+    .map(x => ({ check: x.check, age: x.g.ageGroup === 'youth' ? 'youth' as const : 'adult' as const }))
+}
+
 /**
  * Unsaved edits are priced from the LIVE member check (so a wrong ID / last
  * name shows the non-member price straight away). After a save with no edits
  * since, the server's priced cart is shown instead. Checkout reprices anyway.
  */
 export function estimate(form: CartForm, ev: GalaEventPublic, isTopUp: boolean, signedIn: boolean, meActive: boolean, live: LiveChecks) {
-  const prices = { member: ev.memberPrice, nonmember: ev.nonmemberPrice }
-  const people: MemberCheck[] = [
-    ...(isTopUp ? [] : [signedIn ? (meActive ? 'member' : 'nonmember') : priceClass(form.memberId, live.registrant)] as MemberCheck[]),
-    ...form.guests.map((g, i) => priceClass(g.memberId, live.guests[i])),
+  const prices = eventPrices(ev)
+  const registrant: MemberCheck = signedIn ? (meActive ? 'member' : 'nonmember') : priceClass(form.memberId, live.registrant)
+  const people = [
+    ...(isTopUp ? [] : [{ check: registrant, age: 'adult' as const }]),
+    ...ticketGuests(form, live),
   ]
-  return cartTotals(people.map(c => priceFor(c, prices)), parseFloat(form.donation) || 0)
+  return cartTotals(people.map(p => priceFor(p.check, prices, p.age)), parseFloat(form.donation) || 0)
 }
 
 /**
@@ -32,8 +41,8 @@ export function estimate(form: CartForm, ev: GalaEventPublic, isTopUp: boolean, 
  * changeTotals() the server uses, so the preview matches what happens.
  */
 export function estimateChange(form: CartForm, ev: GalaEventPublic, live: LiveChecks, removedPrices: number[]) {
-  const prices = { member: ev.memberPrice, nonmember: ev.nonmemberPrice }
-  const added = form.guests.map((g, i) => priceFor(priceClass(g.memberId, live.guests[i]), prices))
+  const prices = eventPrices(ev)
+  const added = ticketGuests(form, live).map(p => priceFor(p.check, prices, p.age))
   return changeTotals(added, removedPrices.map(price => ({ price })), parseFloat(form.donation) || 0)
 }
 
@@ -58,7 +67,7 @@ export function SummaryPanel(props: {
   const { t, ev, form, update, cart, dirty, isTopUp, signedIn, meActive, busy } = props
   const fresh = cart && !dirty
   const totals = fresh
-    ? { memberCount: cart.memberCount, nonmemberCount: cart.nonmemberCount, ticketTotal: cart.ticketTotal, total: cart.total }
+    ? { memberCount: cart.memberCount, nonmemberCount: cart.nonmemberCount, youthCount: cart.youthCount, ticketTotal: cart.ticketTotal, total: cart.total }
     : estimate(form, ev, isTopUp, signedIn, meActive, props.live)
   const donation = parseFloat(form.donation) || 0
   const removedPrices = props.removedPrices ?? []
@@ -94,6 +103,12 @@ export function SummaryPanel(props: {
           <div className="flex justify-between">
             <dt>{t('Non-member tickets', '非会员票')} × {totals.nonmemberCount} @ {money(ev.nonmemberPrice)}</dt>
             <dd>{money(totals.nonmemberCount * ev.nonmemberPrice)}</dd>
+          </div>
+        )}
+        {totals.youthCount > 0 && (
+          <div className="flex justify-between">
+            <dt>{t('Youth tickets (5–17)', '青少年票（5–17岁）')} × {totals.youthCount} @ {money(ev.youthPrice)}</dt>
+            <dd>{money(totals.youthCount * ev.youthPrice)}</dd>
           </div>
         )}
         {donation > 0 && (

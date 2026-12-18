@@ -1,7 +1,7 @@
 'use client'
 
 import { CheckCircle2, Clock, AlertTriangle } from 'lucide-react'
-import type { GalaCartView, GalaPaidOrderView } from '@/lib/gala-shared'
+import { priceTypeLabel, type GalaCartView, type GalaPaidOrderView } from '@/lib/gala-shared'
 import { Card, money } from './fields'
 
 type T = (en: string, zh: string) => string
@@ -25,7 +25,7 @@ export function PaidOrders(props: { t: T; orders: GalaPaidOrderView[]; isTest?: 
             {people.map((a, i) => (
               <li key={i} className="flex justify-between">
                 <span>{a.firstName} {a.lastName}</span>
-                <span className="text-lantern-ink-soft">{a.priceType === 'member' ? t('Member', '会员') : t('Non-member', '非会员')}</span>
+                <span className="text-lantern-ink-soft">{(l => t(l.en, l.zh))(priceTypeLabel(a.priceType))}</span>
               </li>
             ))}
           </ul>

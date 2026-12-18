@@ -11,7 +11,7 @@ import { z } from 'zod'
 import { withApiHandler } from '@/lib/api-handler'
 import { getSession } from '@/lib/auth/session'
 import { GalaError, type GalaCaller } from '@/lib/db/gala'
-import { GALA_LIMITS, GALA_TEAM_VALUES } from '@/lib/gala-shared'
+import { GALA_LIMITS, GALA_TEAM_VALUES, GALA_TICKET_AGES } from '@/lib/gala-shared'
 
 export const GALA_TOKEN_HEADER = 'x-gala-token'
 
@@ -35,6 +35,8 @@ export const CartSchema = z.object({
   memberId:  optionalMemberId,
   guests:    z.array(z.object({
     firstName: name, lastName: name, memberId: optionalMemberId,
+    // 'under5' is never sent: those children need no ticket
+    ageGroup: z.enum(GALA_TICKET_AGES).optional(),
     email: z.string().trim().max(GALA_LIMITS.emailMax).email().or(z.literal('')).nullish(),
   })).max(20),
   removeGuests: z.array(z.object({

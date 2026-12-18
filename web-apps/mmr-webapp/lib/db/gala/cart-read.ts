@@ -167,6 +167,8 @@ export async function findRegistration(eventId: number, caller: GalaCaller): Pro
 /** Stored price_type + member_id → what the page shows next to each attendee. */
 function storedCheck(a: GalaAttendeeRow): MemberCheck {
   if (a.priceType === 'member') return 'member'
+  // youth price is not about membership; a stored member_id was verified
+  if (a.priceType === 'youth') return a.memberId ? 'member' : 'nonmember'
   return a.memberId ? 'inactive' : 'nonmember'
 }
 
@@ -192,6 +194,7 @@ export function toCartView(
     attendees: attendees.map((a, i) => ({ ...a, check: checks?.[i] ?? storedCheck(a) })),
     memberCount:    totals.memberCount,
     nonmemberCount: totals.nonmemberCount,
+    youthCount:     totals.youthCount,
     ticketTotal:    totals.ticketTotal,
     donation:       order.donation,
     total:          isTopUp ? changeTotals(attendees, removals, order.donation).charge : totals.total,

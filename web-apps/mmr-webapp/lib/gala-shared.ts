@@ -13,7 +13,18 @@
 import type { ChangeTotals, GalaRefundView } from './gala-refunds-shared'
 
 export type GalaOrderStatus = 'draft' | 'checkout' | 'paid' | 'waitlist' | 'expired' | 'cancelled'
-export type PriceType = 'member' | 'nonmember'
+export type PriceType = 'member' | 'nonmember' | 'youth'
+
+/**
+ * A guest's age group, chosen on the form.
+ *  adult  — 18 and over: member / non-member price
+ *  youth  — 5 to under 18: the youth price, member or not
+ *  under5 — no ticket needed; the form says so and never sends one
+ */
+export type AgeGroup = 'adult' | 'youth' | 'under5'
+/** The groups that buy a ticket (what the API accepts). */
+export const GALA_TICKET_AGES = ['adult', 'youth'] as const
+export type TicketAge = typeof GALA_TICKET_AGES[number]
 
 /**
  * Why an attendee got the price they did.
@@ -78,6 +89,8 @@ export interface GalaEventPublic {
   seatsLeft:            number
   memberPrice:          number
   nonmemberPrice:       number
+  /** guests aged 5 to under 18 */
+  youthPrice:           number
   maxGuests:            number
   /** new registrations accepted: status 'open' and before closesAt */
   registrationOpen:     boolean
@@ -100,6 +113,8 @@ export interface CartAttendeeInput {
   /** optional — where the guest's own confirmation goes */
   email?:    string | null
   memberId?: string | null
+  /** default 'adult' */
+  ageGroup?: TicketAge
 }
 
 export interface CartInput {
@@ -143,6 +158,7 @@ export interface GalaCartView {
   attendees:   PricedAttendee[]
   memberCount: number
   nonmemberCount: number
+  youthCount:  number
   ticketTotal: number
   donation:    number
   total:       number
@@ -190,11 +206,16 @@ export function toCents(amount: number): number {
   return Math.round(amount * 100)
 }
 
-/** Price one attendee from its member check. Only a verified active member gets the member price. */
-export function priceFor(check: MemberCheck, prices: { member: number; nonmember: number }): {
+/**
+ * Price one attendee. A youth (5 to under 18) pays the youth price whatever
+ * their membership; otherwise only a verified active member gets the member price.
+ */
+export function priceFor(check: MemberCheck, prices: { member: number; nonmember: number; youth: number },
+                         age: TicketAge = 'adult'): {
   priceType: PriceType
   price: number
 } {
+  if (age === 'youth') return { priceType: 'youth', price: prices.youth }
   return check === 'member'
     ? { priceType: 'member', price: prices.member }
     : { priceType: 'nonmember', price: prices.nonmember }
@@ -204,6 +225,7 @@ export function priceFor(check: MemberCheck, prices: { member: number; nonmember
 export function cartTotals(attendees: { priceType: PriceType; price: number }[], donation: number): {
   memberCount: number
   nonmemberCount: number
+  youthCount: number
   ticketTotal: number
   total: number
 } {
@@ -212,9 +234,22 @@ export function cartTotals(attendees: { priceType: PriceType; price: number }[],
   return {
     memberCount:    attendees.filter(a => a.priceType === 'member').length,
     nonmemberCount: attendees.filter(a => a.priceType === 'nonmember').length,
+    youthCount:     attendees.filter(a => a.priceType === 'youth').length,
     ticketTotal:    ticketCents / 100,
     total:          (ticketCents + donationCents) / 100,
   }
+}
+
+/** Event prices in the shape priceFor() takes. */
+export function eventPrices(ev: { memberPrice: number; nonmemberPrice: number; youthPrice: number }) {
+  return { member: ev.memberPrice, nonmember: ev.nonmemberPrice, youth: ev.youthPrice }
+}
+
+/** Stored price type → the label shown on the page, in emails and in admin. */
+export function priceTypeLabel(p: PriceType): { en: string; zh: string } {
+  return p === 'member' ? { en: 'Member', zh: '会员' }
+       : p === 'youth'  ? { en: 'Youth (5–17)', zh: '青少年（5–17岁）' }
+       :                  { en: 'Non-member', zh: '非会员' }
 }
 
 /** localStorage key for an anonymous cart's resume token. */

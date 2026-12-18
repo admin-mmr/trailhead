@@ -13,10 +13,11 @@
 import { wrap } from '../_layout'
 import { formatLongDate } from '../../date'
 import { formatNY } from '../../gala-time'
+import { priceTypeLabel, type PriceType } from '../../gala-shared'
 
 export interface GalaEmailAttendee {
   name:      string
-  priceType: 'member' | 'nonmember'
+  priceType: PriceType
   price:     number
 }
 
@@ -75,7 +76,7 @@ export function galaConfirmationEmailHtml(params: {
   const rows = p.attendees.map(a => `
     <tr>
       <td style="padding:6px 0;">${esc(a.name)}</td>
-      <td style="padding:6px 0;color:#888;">${a.priceType === 'member' ? 'Member 会员' : 'Non-member 非会员'}</td>
+      <td style="padding:6px 0;color:#888;">${(l => `${l.en} ${l.zh}`)(priceTypeLabel(a.priceType))}</td>
       <td style="padding:6px 0;text-align:right;">${money(a.price)}</td>
     </tr>`).join('')
 

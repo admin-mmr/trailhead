@@ -12,6 +12,7 @@ import { formatEventDate, formatTimeRange, mapsUrl } from '@/lib/gala-time'
 import { rowToEvent } from '@/lib/db/gala/event'
 import { localCheck } from '@/app/(public)/gala/[slug]/_components/useMemberChecks'
 import { estimate } from '@/app/(public)/gala/[slug]/_components/SummaryPanel'
+import { guestAgeProblem } from '@/app/(public)/gala/[slug]/_components/useGalaCart'
 import { galaConfirmationEmailHtml } from '@/lib/email/templates'
 import { POST as checkMembersRoute } from '@/app/api/gala/[slug]/check-members/route'
 import { pool } from '@/lib/db/connection'
@@ -71,14 +72,32 @@ describe('live member check', () => {
   })
 
   it('a wrong ID / last name is priced as non-member straight away; pending rows assume member', () => {
-    const ev = { memberPrice: 60, nonmemberPrice: 70 } as GalaEventPublic
+    const ev = { memberPrice: 60, nonmemberPrice: 70, youthPrice: 30 } as GalaEventPublic
     const form = {
       firstName: 'Wei', lastName: 'Chen', email: '', wechatId: '', team: '', memberId: 'A0002', donation: '', removeGuests: [],
-      guests: [{ firstName: 'Mei', lastName: 'Chen', memberId: 'A0001', email: '' },
-               { firstName: 'Bo', lastName: 'Li', memberId: 'A0009', email: '' }],
+      guests: [{ firstName: 'Mei', lastName: 'Chen', memberId: 'A0001', email: '', ageGroup: 'adult' as const },
+               { firstName: 'Bo', lastName: 'Li', memberId: 'A0009', email: '', ageGroup: 'adult' as const }],
     }
     const t = estimate(form, ev, false, false, false, { registrant: 'unverified', guests: ['member', undefined], pending: true })
     expect(t).toMatchObject({ memberCount: 2, nonmemberCount: 1, ticketTotal: 190 })
+  })
+
+  it('a youth guest is half price whatever the member check; an under-5 costs nothing', () => {
+    const ev = { memberPrice: 60, nonmemberPrice: 70, youthPrice: 30 } as GalaEventPublic
+    const form = {
+      firstName: 'Wei', lastName: 'Chen', email: '', wechatId: '', team: '', memberId: '', donation: '', removeGuests: [],
+      guests: [{ firstName: 'Mei', lastName: 'Chen', memberId: 'A0001', email: '', ageGroup: 'youth' as const },
+               { firstName: 'Bo', lastName: 'Chen', memberId: '', email: '', ageGroup: 'under5' as const }],
+    }
+    const t = estimate(form, ev, false, true, true, { guests: ['member', undefined], pending: false })
+    expect(t).toMatchObject({ memberCount: 1, nonmemberCount: 0, youthCount: 1, ticketTotal: 90 })
+  })
+
+  it('guestAgeProblem: an age is required and under-5s are not sent', () => {
+    const g = { firstName: 'A', lastName: 'B', memberId: '', email: '' }
+    expect(guestAgeProblem([{ ...g, ageGroup: 'adult' }, { ...g, ageGroup: 'youth' }])).toBeNull()
+    expect(guestAgeProblem([{ ...g, ageGroup: '' }])?.zh).toContain('年龄')
+    expect(guestAgeProblem([{ ...g, ageGroup: 'under5' }])?.zh).toContain('无需报名')
   })
 
   describe('POST /api/gala/[slug]/check-members', () => {
