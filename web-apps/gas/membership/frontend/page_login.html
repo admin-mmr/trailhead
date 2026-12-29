@@ -46,6 +46,8 @@
       cursor: pointer; transition: background 0.2s;
       margin-bottom: 10px;
     }
+    .btn-anchor { display: block; text-align: center; text-decoration: none; }
+    .moved-note { font-size: 14px; color: #444; line-height: 1.6; margin: 12px 0; text-align: center; }
     .btn:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-primary   { background: #2d7d46; color: #fff; }
     .btn-primary:hover:not(:disabled) { background: #235f36; }
@@ -108,7 +110,7 @@
        STATE 1: Email entry + Google sign-in
   ════════════════════════════════════════════ -->
   <div id="state-email">
-    <p class="subtitle" data-i18n="subtitle">Sign in or register</p>
+    <p class="subtitle" data-i18n="subtitle">Member sign in</p>
     <div id="msg-email" class="msg"></div>
 
     <button class="btn btn-google" id="googleBtn" onclick="loginWithGoogle()" style="display:none;">
@@ -143,13 +145,13 @@
       <input type="text" id="otpInput-returning"
              placeholder="6-digit code" maxlength="6"
              inputmode="numeric" autocomplete="one-time-code"
-             onkeydown="if(event.key==='Enter') verifyOtp('returning')" />
+             onkeydown="if(event.key==='Enter') verifyOtp()" />
       <button class="btn btn-primary" id="verifyBtn-returning"
-              onclick="verifyOtp('returning')" data-i18n="verifyBtn">
+              onclick="verifyOtp()" data-i18n="verifyBtn">
         Verify Code →
       </button>
       <button class="btn btn-outline" id="sendBtn-returning"
-              onclick="sendOtp('returning')" data-i18n="sendNewCodeBtn">
+              onclick="sendOtp()" data-i18n="sendNewCodeBtn">
         Send Me a New Code
       </button>
       <button class="btn-ghost" onclick="goBack()" data-i18n="backBtn">← Try a different email</button>
@@ -157,58 +159,32 @@
   </div>
 
   <!-- ═══════════════════════════════════════════
-       STATE 2B: Email not found — ask intent
+       STATE 2B: Email not found — signup is on the webapp.
+       Both languages always shown.
   ════════════════════════════════════════════ -->
   <div id="state-new-ask" style="display:none">
     <div class="result-box new-member">
       <div class="result-icon">✉️</div>
-      <h3 data-i18n="noAccountTitle">No account found</h3>
-      <p>We don't have a record for<br/><strong id="new-ask-email"></strong></p>
+      <h3>No account found · 未找到账号</h3>
+      <p><strong id="new-ask-email"></strong></p>
     </div>
 
-    <div id="msg-new-ask" class="msg"></div>
-    <p style="font-size:14px;color:#444;margin-bottom:16px;text-align:center;" data-i18n="areYouNewMember">
-      Are you a new member?
+    <p class="moved-note">
+      New member? Signup has moved to our new website.<br/>
+      新会员？注册已迁移至我们的新网站。
     </p>
+    <a class="btn btn-primary btn-anchor" href="__WEBAPP_URL__/join" target="_top">Join now · 立即加入 →</a>
 
-    <button class="btn btn-primary" id="newMemberYesBtn"
-            onclick="startNewMemberOtp()" data-i18n="newMemberYes">
-      Yes — Register Me →
-    </button>
+    <p class="moved-note">
+      Already joined on the new website? Sign in there.<br/>
+      已在新网站注册？请在新网站登录。
+    </p>
+    <a class="btn btn-outline btn-anchor" href="__WEBAPP_URL__/login" target="_top">Sign in on the new website · 登录新网站</a>
+
     <button class="btn-ghost" style="display:block;text-align:center;width:100%;margin-top:4px;"
-            onclick="goBack()" data-i18n="newMemberNo">
-      ← No, go back and change email
+            onclick="goBack()" data-i18n="backBtn">
+      ← Try a different email
     </button>
-  </div>
-
-  <!-- ═══════════════════════════════════════════
-       STATE 2B-verify: New member OTP entry
-  ════════════════════════════════════════════ -->
-  <div id="state-new-verify" style="display:none">
-    <div class="result-box new-member">
-      <div class="result-icon">✉️</div>
-      <h3 data-i18n="verifyEmailTitle">Verify your email</h3>
-      <p>Code sent to<br/><strong id="new-verify-email"></strong></p>
-    </div>
-
-    <div id="msg-new-verify" class="msg"></div>
-
-    <div class="otp-section">
-      <label data-i18n="codeFromInbox">Enter the 6-digit code from your inbox.</label>
-      <input type="text" id="otpInput-new"
-             placeholder="6-digit code" maxlength="6"
-             inputmode="numeric" autocomplete="one-time-code"
-             onkeydown="if(event.key==='Enter') verifyOtp('new')" />
-      <button class="btn btn-primary" id="verifyBtn-new"
-              onclick="verifyOtp('new')" data-i18n="verifyBtn">
-        Verify Code →
-      </button>
-      <button class="btn btn-outline" id="sendBtn-new"
-              onclick="sendOtp('new')" data-i18n="resendCodeBtn">
-        Resend Code
-      </button>
-      <button class="btn-ghost" onclick="goBack()" data-i18n="goBackBtn">← Go back</button>
-    </div>
   </div>
 
   <!-- ═══════════════════════════════════════════
@@ -229,7 +205,7 @@
   var TRANSLATIONS = {
     "en": {
         "appTitle": "🏃 Misty Mountain Runners",
-        "subtitle": "Sign in or register",
+        "subtitle": "Member sign in",
         "checkEmailBtn": "Continue →",
         "checking": "Checking",
         "otpLabel": "Enter your one-time login code, or request a new one.",
@@ -237,28 +213,17 @@
         "verifying": "Verifying",
         "sending": "Sending",
         "sendNewCodeBtn": "Send Me a New Code",
-        "resendCodeBtn": "Resend Code",
         "backBtn": "← Try a different email",
         "welcomeBack": "Welcome back",
         "memberIDLabel": "Member ID",
-        "noAccountTitle": "No account found",
-        "newMemberYes": "Yes — Register Me →",
-        "newMemberNo": "No — Try a different email",
-        "sendingCode": "Sending code",
-        "areYouNewMember": "Are you a new member?",
-        "verifyEmailTitle": "Verify your email",
-        "codeFromInbox": "Enter the 6-digit code from your inbox.",
-        "goBackBtn": "← Go back",
         "otpInfoMsg": "Enter your login code from your email, or click below to request a new one.",
         "continueBtn": "Continue →",
         "loading": "Loading",
-        "invalidEmail": "Please enter a valid email address.",
-        "emailVerified": "Email verified!",
-        "setupAccount": "Let's set up your account for"
+        "invalidEmail": "Please enter a valid email address."
     },
     "zh": {
         "appTitle": "🏃 岚山跑团",
-        "subtitle": "登录或注册",
+        "subtitle": "会员登录",
         "checkEmailBtn": "继续 →",
         "checking": "正在检查",
         "otpLabel": "请输入一次性验证码，或申请新验证码。",
@@ -266,24 +231,13 @@
         "verifying": "正在验证",
         "sending": "正在发送",
         "sendNewCodeBtn": "发送新验证码",
-        "resendCodeBtn": "重新发送验证码",
         "backBtn": "← 更换邮箱",
         "welcomeBack": "欢迎回来",
         "memberIDLabel": "会员编号",
-        "noAccountTitle": "未找到账号",
-        "newMemberYes": "是，帮我注册 →",
-        "newMemberNo": "否 — 更换邮箱",
-        "sendingCode": "正在发送验证码",
-        "areYouNewMember": "您是新会员吗？",
-        "verifyEmailTitle": "验证您的邮箱",
-        "codeFromInbox": "请输入您收件箱中的6位验证码。",
-        "goBackBtn": "← 返回",
         "otpInfoMsg": "请输入您邮箱中的登录码，或点击下方申请新验证码。",
         "continueBtn": "继续 →",
         "loading": "加载中",
-        "invalidEmail": "请输入有效的电子邮件地址。",
-        "emailVerified": "电子邮件已验证！",
-        "setupAccount": "让我们为以下账户设置您的信息"
+        "invalidEmail": "请输入有效的电子邮件地址。"
     }
 };
 
@@ -443,7 +397,7 @@
   }
 
   function showState(name) {
-    var states = ['email', 'returning', 'new-ask', 'new-verify', 'continue'];
+    var states = ['email', 'returning', 'new-ask', 'continue'];
     states.forEach(function(s) {
       var el = document.getElementById('state-' + s);
       if (el) el.style.display = (s === name) ? 'block' : 'none';
@@ -457,7 +411,6 @@
     currentEmail = '';
     document.getElementById('emailInput').value = '';
     document.getElementById('otpInput-returning').value = '';
-    document.getElementById('otpInput-new').value = '';
     document.getElementById('checkEmailBtn').disabled = false;
     clearMsg('email');
     showState('email');
@@ -473,13 +426,7 @@
       .then(function(data) {
         document.getElementById('googleSpinner').style.display = 'none';
         if (data.isNewMember) {
-          sessionStorage.setItem('pending_email', data.email);
-          showContinue(
-            '<div class="result-box new-member"><div class="result-icon">✅</div>' +
-            '<h3>' + t('emailVerified') + '</h3><p>' + t('setupAccount') + '<br/><strong>' +
-            esc(data.email) + '</strong></p></div>',
-            'newmember'
-          );
+          showNotAMember(data.email);
         } else {
           sessionStorage.setItem('member', JSON.stringify(data.member));
           showContinue(
@@ -526,10 +473,8 @@
           // Show instructions instead; user types code from inbox or requests a new one.
           showMsg('returning', t('otpInfoMsg'), 'info');
         } else {
-          // Not found — ask if new member
-          document.getElementById('new-ask-email').textContent = email;
-          clearMsg('new-ask');
-          showState('new-ask');
+          // Not found — point to the webapp
+          showNotAMember(email);
         }
       })
       .catch(function(err) {
@@ -539,13 +484,16 @@
       });
   }
 
+  function showNotAMember(email) {
+    document.getElementById('new-ask-email').textContent = email;
+    showState('new-ask');
+  }
+
   // ── OTP Send ────────────────────────────────────────────────
 
-  function sendOtp(context) {
-    // context: 'returning' | 'new'
-    var btnId = 'sendBtn-' + context;
-    var msgId = context === 'returning' ? 'returning' : 'new-verify';
-    var btn = document.getElementById(btnId);
+  function sendOtp() {
+    var msgId = 'returning';
+    var btn = document.getElementById('sendBtn-returning');
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner"></span> ' + t('sending') + '…';
     clearMsg(msgId);
@@ -553,56 +501,28 @@
     callApi('requestEmailOtp', { email: currentEmail })
       .then(function() {
         btn.disabled = false;
-        btn.textContent = context === 'returning' ? t('sendNewCodeBtn') : t('resendCodeBtn');
+        btn.textContent = t('sendNewCodeBtn');
         showMsg(msgId, '✓ Code sent to ' + currentEmail + '. Check your inbox.', 'success');
-        var inputId = context === 'returning' ? 'otpInput-returning' : 'otpInput-new';
-        document.getElementById(inputId).focus();
+        document.getElementById('otpInput-returning').focus();
       })
       .catch(function(err) {
         btn.disabled = false;
-        btn.textContent = context === 'returning' ? t('sendNewCodeBtn') : t('resendCodeBtn');
+        btn.textContent = t('sendNewCodeBtn');
         showMsg(msgId, err.message || 'Failed to send code. Please try again.', 'error');
-      });
-  }
-
-  // ── New member: "Yes, register me" → send OTP then show verify ──
-
-  function startNewMemberOtp() {
-    var btn = document.getElementById('newMemberYesBtn');
-    btn.disabled = true;
-    btn.innerHTML = '<span class="spinner"></span> ' + t('sendingCode') + '…';
-    clearMsg('new-ask');
-
-    callApi('requestEmailOtp', { email: currentEmail })
-      .then(function() {
-        btn.disabled = false;
-        btn.textContent = t('newMemberYes');
-        document.getElementById('new-verify-email').textContent = currentEmail;
-        clearMsg('new-verify');
-        showState('new-verify');
-        document.getElementById('otpInput-new').focus();
-      })
-      .catch(function(err) {
-        btn.disabled = false;
-        btn.textContent = t('newMemberYes');
-        showMsg('new-ask', err.message || 'Failed to send code. Please try again.', 'error');
       });
   }
 
   // ── OTP Verify ──────────────────────────────────────────────
 
-  function verifyOtp(context) {
-    // context: 'returning' | 'new'
-    var inputId = context === 'returning' ? 'otpInput-returning' : 'otpInput-new';
-    var btnId   = context === 'returning' ? 'verifyBtn-returning' : 'verifyBtn-new';
-    var msgId   = context === 'returning' ? 'returning' : 'new-verify';
-    var otpCode = document.getElementById(inputId).value.trim();
+  function verifyOtp() {
+    var msgId   = 'returning';
+    var otpCode = document.getElementById('otpInput-returning').value.trim();
 
     if (!otpCode || otpCode.length < 6) {
       return showMsg(msgId, 'Please enter the 6-digit code.', 'error');
     }
 
-    var btn = document.getElementById(btnId);
+    var btn = document.getElementById('verifyBtn-returning');
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner"></span> ' + t('verifying') + '…';
     clearMsg(msgId);
@@ -619,13 +539,7 @@
         }
 
         if (data.isNewMember) {
-          sessionStorage.setItem('pending_email', data.email);
-          showContinue(
-            '<div class="result-box new-member"><div class="result-icon">✅</div>' +
-            '<h3>' + t('emailVerified') + '</h3>' +
-            '<p>' + t('setupAccount') + '<br/><strong>' + esc(data.email) + '</strong></p></div>',
-            'newmember'
-          );
+          showNotAMember(data.email);
         } else {
           sessionStorage.setItem('member', JSON.stringify(data.member));
           showContinue(

@@ -1,7 +1,7 @@
 // ============================================================
 // sheets.ts — unit tests
 // Covers: deriveStatus, rowToMember, logMainTableRow,
-//         generateMemberID, generateFamilyID, findMemberByEmail,
+//         generateFamilyID, findMemberByEmail,
 //         findMemberByID, findMembersByFamilyID, updateMemberRow
 // ============================================================
 
@@ -15,7 +15,6 @@ declare function rowToMember(row: any[]): any;
 declare function logMainTableRow(memberID: string): void;
 declare function findMemberByEmail(email: string): any;
 declare function findMemberByID(id: string): any;
-declare function generateMemberID(): string;
 declare function generateFamilyID(): string;
 declare function __seedSheet(name: string, rows: any[][]): void;
 declare function __getSheet(name: string): any[][];
@@ -210,21 +209,7 @@ describe('findMemberByID', () => {
   });
 });
 
-// --------------- generateMemberID / generateFamilyID ---------------
-
-describe('generateMemberID', () => {
-  it('returns A0001 for an empty sheet', () => {
-    __seedSheet('Main', [new Array(23).fill('')]);
-    expect(generateMemberID()).toBe('A0001');
-  });
-
-  it('skips used IDs and returns first available', () => {
-    const used = new Array(23).fill('');
-    used[0] = 'A0001';
-    __seedSheet('Main', [new Array(23).fill(''), used]);
-    expect(generateMemberID()).toBe('A0002');
-  });
-});
+// --------------- generateFamilyID ---------------
 
 describe('generateFamilyID', () => {
   it('returns B001 for an empty sheet', () => {

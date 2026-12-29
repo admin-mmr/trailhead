@@ -12,6 +12,10 @@ const GMAIL_SPREADSHEET_ID = '1rVOvhXzSxCRpWdAw3jYq5tWrYdCYtXmfqblTHP_wPqA';
 const EMAIL_LOG_SHEET_ID = '1G0dr2vjW-vMN0UbpxvzdBajmFSQLsiRbLd1A-36xk0I';
 const EMAIL_LOG_SHEET_NAME = 'Current';
 
+// The webapp is the only place new members (and MemberIDs) are created.
+// Injected into the HTML pages by doGet as __WEBAPP_URL__.
+const WEBAPP_URL = 'https://my.mmrunners.org';
+
 // Sheet names
 const SHEET_NAMES = {
   MEMBERSHIP_MASTER: 'Main',
@@ -416,6 +420,7 @@ function getDistrictsFromConfig(jsonRequest: string): string {
 (globalThis as any).MEMBERSHIP_SPREADSHEET_ID = MEMBERSHIP_SPREADSHEET_ID;
 (globalThis as any).GMAIL_SPREADSHEET_ID      = GMAIL_SPREADSHEET_ID;
 (globalThis as any).EMAIL_LOG_SHEET_ID        = EMAIL_LOG_SHEET_ID;
+(globalThis as any).WEBAPP_URL                = WEBAPP_URL;
 (globalThis as any).EMAIL_LOG_SHEET_NAME      = EMAIL_LOG_SHEET_NAME;
 
 // CONFIG object for cross-module access

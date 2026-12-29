@@ -253,20 +253,6 @@ function findMembersByFamilyID(familyID: string): Array<{ member: Member; rowInd
   return results;
 }
 
-function generateMemberID(): string {
-  const sheet = getSheet(SHEET_NAMES.MEMBERSHIP_MASTER);
-  const data = sheet.getDataRange().getValues();
-  const used = new Set<number>();
-  for (let i = 1; i < data.length; i++) {
-    const m = String(data[i][MM_COL.MEMBER_ID]).match(/^A(\d{4})$/);
-    if (m) used.add(parseInt(m[1], 10));
-  }
-  for (let n = 1; n <= 9999; n++) {
-    if (!used.has(n)) return 'A' + String(n).padStart(4, '0');
-  }
-  throw new Error('No available member IDs (A0001–A9999 all in use).');
-}
-
 function generateFamilyID(): string {
   const sheet = getSheet(SHEET_NAMES.MEMBERSHIP_MASTER);
   const data = sheet.getDataRange().getValues();
@@ -675,7 +661,6 @@ function buildReminderCountMap(reminderType: string, windowDays: number): Record
 (globalThis as any).findMemberByID                 = findMemberByID;
 (globalThis as any).findMembersByFamilyID          = findMembersByFamilyID;
 (globalThis as any).getMembersByFamilyID           = getMembersByFamilyID;
-(globalThis as any).generateMemberID               = generateMemberID;
 (globalThis as any).generateFamilyID               = generateFamilyID;
 (globalThis as any).generateMasterLogID            = generateMasterLogID;
 (globalThis as any).updateMemberWithLog           = updateMemberWithLog;  // ENFORCED: All updates must log first

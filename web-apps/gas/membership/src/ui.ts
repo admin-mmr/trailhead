@@ -33,6 +33,7 @@ function doGet(e: GoogleAppsScript.Events.DoGet): GoogleAppsScript.HTML.HtmlOutp
       const raw = HtmlService.createHtmlOutputFromFile(fileName).getContent();
       const content = raw
         .replace(/__SCRIPT_URL__/g, scriptUrl)
+        .replace(/__WEBAPP_URL__/g, WEBAPP_URL)
         .replace(/__URL_PARAMS__/g, urlParamsJson);
 
       const output = HtmlService.createHtmlOutput(content)

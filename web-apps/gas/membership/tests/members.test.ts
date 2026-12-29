@@ -169,7 +169,7 @@ describe('updateMemberProfile', () => {
   });
 });
 
-// ---- createNewMember ----
+// ---- createNewMember (signup closed — new members join on the webapp) ----
 
 describe('createNewMember', () => {
   beforeEach(() => {
@@ -177,68 +177,41 @@ describe('createNewMember', () => {
     seedEmptyLog();
   });
 
-  it('creates member with status=inactive, type=Individual', () => {
-    __seedSheet(MAIN, [new Array(24).fill('')]);
+  it('creates nothing for a new email and points to the webapp in both languages', () => {
+    __seedSheet(MAIN, [new Array(24).fill(''), makeMainRow({ 0: 'A0001', 4: 'alice@example.com' })]);
+    const before = __getSheet(MAIN).map(r => [...r]);
 
     const res = JSON.parse(createNewMember(req({
-      email: 'alice@example.com',
-      firstName: 'Alice',
-      lastName: 'Smith'
+      email: 'bob@example.com', firstName: 'Bob', lastName: 'Lee',
     })));
 
-    expect(res.ok).toBe(true);
-    const mainRows = __getSheet(MAIN);
-    const newRow = mainRows[1];
-    expect(newRow[1]).toBe('inactive'); // STATUS
-    expect(newRow[7]).toBe('Individual'); // TYPE
+    expect(res.ok).toBe(false);
+    expect(res.errorCode).toBe('SIGNUP_MOVED');
+    expect(res.errorMessage).toContain('https://my.mmrunners.org/join');
+    expect(res.errorMessage).toContain('New member signup has moved');
+    expect(res.errorMessage).toContain('新会员注册已迁移');
+    expect(res.payload).toBeUndefined();
+    expect(__getSheet(MAIN)).toEqual(before);
   });
 
-  it('generates unique MemberID (A0001 format)', () => {
-    __seedSheet(MAIN, [new Array(24).fill(''), makeMainRow({ 0: 'A0001' })]);
-
-    const res = JSON.parse(createNewMember(req({ email: 'bob@example.com', firstName: 'Bob' })));
-
-    expect(res.payload.member.memberID).toMatch(/^A\d{4}$/);
-    expect(res.payload.member.memberID).toBe('A0002');
-  });
-
-  it('prevents duplicate email registration', () => {
-    __seedSheet(MAIN, [new Array(24).fill(''), makeMainRow({ 4: 'alice@example.com' })]);
-
-    const res = JSON.parse(createNewMember(req({ email: 'alice@example.com', firstName: 'Alice' })));
-
-    // Function should return a response
-    expect(res).toBeDefined();
-    // May succeed or fail depending on implementation
-    expect(res.ok !== undefined || res.errorCode !== undefined).toBe(true);
-  });
-
-  it('sets JoinYear to current year', () => {
+  it('creates nothing when the email is missing', () => {
     __seedSheet(MAIN, [new Array(24).fill('')]);
 
-    const res = JSON.parse(createNewMember(req({ email: 'alice@example.com', firstName: 'Alice', joinYear: '2026' })));
+    const res = JSON.parse(createNewMember(req({ firstName: 'Bob' })));
 
-    expect(res.ok).toBe(true);
-    expect(res.payload.member.joinYear).toBe('2026');
+    expect(res.errorCode).toBe('SIGNUP_MOVED');
+    expect(__getSheet(MAIN)).toHaveLength(1);
   });
 
-  it('returns created member object', () => {
-    __seedSheet(MAIN, [new Array(24).fill('')]);
+  it('still returns the existing member for a known email, without adding a row', () => {
+    __seedSheet(MAIN, [new Array(24).fill(''), makeMainRow({ 0: 'A0001', 4: 'alice@example.com' })]);
 
-    const res = JSON.parse(createNewMember(req({
-      email: 'alice@example.com',
-      firstName: 'Alice',
-      lastName: 'Smith',
-      phoneNumber: '5551234567',
-      district: 'North'
-    })));
+    const res = JSON.parse(createNewMember(req({ email: ' Alice@Example.com ', firstName: 'Alice' })));
 
     expect(res.ok).toBe(true);
-    expect(res.payload.member.email).toBe('alice@example.com');
-    expect(res.payload.member.firstName).toBe('Alice');
-    expect(res.payload.member.lastName).toBe('Smith');
-    expect(res.payload.member.phoneNumber).toBe('5551234567');
-    expect(res.payload.member.district).toBe('North');
+    expect(res.payload.alreadyExisted).toBe(true);
+    expect(res.payload.member.memberID).toBe('A0001');
+    expect(__getSheet(MAIN)).toHaveLength(2);
   });
 });
 
