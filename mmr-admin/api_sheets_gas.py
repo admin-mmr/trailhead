@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Dict, Any
 
 from config_cache import get_config
+from gas_webhook_auth import raise_if_unauthorized, with_webhook_secret
 
 
 def _call_gas_webhook(payload: Dict[str, Any]) -> Dict[str, Any]:
@@ -35,11 +36,12 @@ def _call_gas_webhook(payload: Dict[str, Any]) -> Dict[str, Any]:
 
         for attempt in range(max_retries):
             try:
-                resp = requests.post(webhook_url, json=payload, timeout=timeout)
+                resp = requests.post(webhook_url, json=with_webhook_secret(payload), timeout=timeout)
                 if resp.status_code != 200:
                     raise Exception(f"HTTP {resp.status_code}: {resp.text[:500]}")
 
                 body = resp.json()
+                raise_if_unauthorized(body)
                 if not body.get('ok'):
                     raise Exception(f"GAS error: {body.get('error', 'unknown')}")
 

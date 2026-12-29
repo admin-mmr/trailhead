@@ -30,6 +30,9 @@ async function send(message: OutboundEmail): Promise<DeliveryResult> {
 
   const payload = {
     action:       'email_send',
+    // Checked by doPost (gas/membership/src/webhook_auth.ts). In the body because
+    // Apps Script cannot read headers. Must equal its WEBHOOK_SECRET property.
+    secret:       process.env.GAS_WEBHOOK_SECRET?.trim() || undefined,
     to:           message.to,
     subject:      message.subject,
     html_content: message.html,

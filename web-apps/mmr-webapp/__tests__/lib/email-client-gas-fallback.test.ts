@@ -59,3 +59,25 @@ describe('Apps Script reports failures in the body, not the status', () => {
     await expect(sendEmail(msg)).resolves.toMatchObject({ provider: 'gas', messageId: 'EM-1-2' })
   })
 })
+
+describe('shared webhook secret', () => {
+  const sentBody = () => JSON.parse(fetchMock.mock.calls[0][1].body)
+  beforeEach(() => { process.env.GAS_WEBHOOK_URL = 'https://script.google.com/macros/s/ENV/exec' })
+  afterEach(() => { delete process.env.GAS_WEBHOOK_SECRET })
+
+  it('goes in the body, trimmed (Apps Script cannot read headers)', async () => {
+    process.env.GAS_WEBHOOK_SECRET = ' s3cret\n'
+    await sendEmail(msg)
+    expect(sentBody().secret).toBe('s3cret')
+  })
+
+  it('is left out when not configured, so email keeps working before rollout', async () => {
+    await sendEmail(msg)
+    expect(sentBody()).not.toHaveProperty('secret')
+  })
+
+  it('a refusal by the script is a failed send', async () => {
+    fetchMock.mockResolvedValue({ ok: true, text: async () => '{"ok":false,"error":"unauthorized"}' })
+    await expect(sendEmail(msg)).rejects.toThrow('GAS email_send failed: unauthorized')
+  })
+})

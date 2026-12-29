@@ -135,6 +135,15 @@ if [[ -n "$ACS" ]]; then
   echo "✓  ACS_CONNECTION_STRING set from Keychain (EMAIL_TRANSPORT=${EMAIL_TRANSPORT:-gas})"
 fi
 
+# Apps Script webhook secret — the 'gas' transport is rejected without it.
+GAS_SECRET=$(security find-generic-password -s "MMR_GAS_WEBHOOK_SECRET" -w 2>/dev/null || true)
+if [[ -n "$GAS_SECRET" ]]; then
+  export GAS_WEBHOOK_SECRET="$GAS_SECRET"
+  echo "✓  GAS_WEBHOOK_SECRET set from Keychain"
+else
+  echo "⚠️  MMR_GAS_WEBHOOK_SECRET not in Keychain — email through Apps Script will be rejected"
+fi
+
 # ── 3.6 Session signing secrets (required for ANY local sign-in) ──
 # AUTH_SECRET signs NextAuth's own cookies; JWT_SECRET signs the app session
 # cookie that middleware.ts + lib/auth/session.ts verify. Without them every

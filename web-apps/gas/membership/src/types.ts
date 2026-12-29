@@ -66,38 +66,6 @@ interface WebAppEvent {
   ocrTimestamp?: string;
 }
 
-interface PaymentHistoryItem {
-  paymentID: string;
-  eventID: string;
-  paymentDate: string;
-  amount: number;
-  paymentIntent: PaymentIntent;
-  paymentMethod: string;
-  payerName: string;
-  periodStart: string;
-  periodEnd: string;
-  source: string;
-  notes: string;
-  memoField: string;
-}
-
-// Payload for submitting dues (Pay Dues flow — no pre-existing event)
-interface DuesSubmitPayload {
-  memberId: string;
-  email: string;
-  paymentIntent: PaymentIntent;
-  amount: number;
-  paymentMethod: string;
-  payerName: string;
-  memoField: string;
-  last4Digits?: string;
-  familyMemberEmails?: string;
-  sessionID: string;
-}
-
-// Keep old name as alias for backward compat with any callers
-type RenewalSubmitPayload = DuesSubmitPayload;
-
 interface PaymentRecord {
   paymentID: string;
   eventID: string;
@@ -116,20 +84,6 @@ interface PaymentRecord {
   processedDate: string;
   source: string;
   notes: string;
-}
-
-interface Otp {
-  email: string;
-  otpCode: string;
-  createdAt: string;
-  expiresAt: string;
-  used: boolean;
-  ipAddress: string;
-}
-
-interface OtpMatch {
-  rowIndex: number;
-  otp: Otp;
 }
 
 interface ActivityLogEntry {
@@ -193,120 +147,9 @@ interface ApiResponseError {
 // Payload types
 // ============================================================
 
-interface LoginPayload {
-  email: string;
-  sessionID: string;
-}
-
-interface LookupEmailPayload {
-  email: string;
-  sessionID: string;
-}
-
-interface LookupEmailResponse {
-  found: boolean;
-  firstName?: string;
-  memberID?: string;
-}
-
-interface OtpRequestPayload {
-  email: string;
-  sessionID: string;
-}
-
-interface OtpVerifyPayload {
-  email: string;
-  otpCode: string;
-  sessionID: string;
-}
-
-interface UpdateProfilePayload {
-  memberID: string;
-  firstName?: string;
-  lastName?: string;
-  phoneNumber?: string;
-  wechatID?: string;
-  district?: string;
-  joinYear?: string;
-  // NOTE: Type is intentionally excluded — type changes go through upgrade.ts only
-}
-
 interface ApproveDuesPayload {
   eventID: string;
   adminEmail: string;
   notes?: string;
 }
 
-// Keep old name as alias
-type ApproveRenewalPayload = ApproveDuesPayload;
-
-interface RejectDuesPayload {
-  eventID: string;
-  adminEmail: string;
-  notes: string;
-}
-
-// Keep old name as alias
-type RejectRenewalPayload = RejectDuesPayload;
-
-// Payload for initiating Switch to Family (full dues)
-interface InitiateSwitchPayload {
-  memberID: string;
-  email: string;
-  sessionID: string;
-}
-
-// Payload for initiating Upgrade to Family (delta payment, mid-cycle)
-interface InitiateUpgradePayload {
-  memberID: string;
-  email: string;
-  sessionID: string;
-}
-
-// Payload for cancelling a pending upgrade
-interface CancelUpgradePayload {
-  memberID: string;
-  email: string;
-  sessionID: string;
-}
-
-// Payload for family member management
-interface FamilyMemberPayload {
-  memberID: string;       // Acting member (must be Family type)
-  targetEmail: string;    // Email of member to add/remove
-  sessionID: string;
-}
-
-// Payload for submitting payment proof
-interface SubmitPaymentProofPayload {
-  memberID: string;
-  email: string;
-  screenshot?: string;        // base64-encoded PNG image
-  paymentDate?: string;       // Date of payment (YYYY-MM-DD)
-  paymentMethod?: string;     // e.g., Zelle, Venmo, PayPal
-  payerName?: string;         // Name of the person who made the payment
-  memoField?: string;         // Reference number or memo from payment
-  last4Digits?: string;       // Last 4 digits of card/account (if applicable)
-  notes?: string;             // Additional notes from user
-  eventName?: string;         // Payment intent or event name
-  amount?: number;            // Payment amount
-  sessionID?: string;         // Session identifier
-}
-
-interface WebAppEventSummary {
-  eventID:             string;
-  eventType:           string;
-  timestamp:           string;
-  paymentIntent:       string;
-  amount:              number;
-  paymentMethod:       string;
-  status:              'Pending' | 'Matched' | 'Approved' | 'Rejected' | 'Expired' | 'Error';
-  notes:               string;
-  memoField:           string;
-  // Payment-proof fields
-  paymentDate:         string;
-  screenshotFileId:    string;
-  gdriveFilePath:      string;
-  ocrText:             string;
-  ocrTimestamp:        string;
-}

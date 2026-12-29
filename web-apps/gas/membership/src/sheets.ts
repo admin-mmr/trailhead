@@ -120,10 +120,6 @@ function isUnprocessed(value: any): boolean {
 
 // ---- ID generators ----
 
-function generateEventID(): string {
-  return `EV-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
-}
-
 function generatePaymentID(): string {
   return `PY-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
 }
@@ -219,17 +215,6 @@ function logMainTableRow(memberID: string): void {
   }
 }
 
-function findMemberByEmail(email: string): { member: Member; rowIndex: number } | null {
-  const sheet = getSheet(SHEET_NAMES.MEMBERSHIP_MASTER);
-  const data = sheet.getDataRange().getValues();
-  for (let i = 1; i < data.length; i++) {
-    if (String(data[i][MM_COL.EMAIL]).toLowerCase() === email.toLowerCase()) {
-      return { member: rowToMember(data[i]), rowIndex: i + 1 };
-    }
-  }
-  return null;
-}
-
 function findMemberByID(memberID: string): { member: Member; rowIndex: number } | null {
   const sheet = getSheet(SHEET_NAMES.MEMBERSHIP_MASTER);
   const data = sheet.getDataRange().getValues();
@@ -265,16 +250,6 @@ function generateFamilyID(): string {
     if (!used.has(n)) return 'B' + String(n).padStart(3, '0');
   }
   throw new Error('No available family IDs B001–B999 all in use.');
-}
-
-// Returns all members sharing a FamilyID
-function getMembersByFamilyID(familyID: string): Member[] {
-  const sheet = getSheet(SHEET_NAMES.MEMBERSHIP_MASTER);
-  if (!sheet) return [];
-  const rows = sheet.getDataRange().getValues();
-  return rows.slice(1)
-    .filter(row => String(row[MM_COL.FAMILY_ID]).trim() === familyID.trim())
-    .map(row => rowToMember(row));
 }
 
 
@@ -349,34 +324,6 @@ function rowToWebAppEvent(row: any[]): WebAppEvent {
   };
 }
 
-function appendWebAppEvent(event: Omit<WebAppEvent, 'eventID'>): string {
-  const sheet = getSheet(SHEET_NAMES.WEBAPP_EVENTS);
-  const eventID = generateEventID();
-  sheet.appendRow([
-    eventID,
-    event.eventType,
-    event.timestamp,
-    event.expiresAt,
-    event.memberID,
-    event.email,
-    event.paymentIntent,
-    event.amount,
-    event.paymentMethod,
-    event.payerName,
-    event.memoField,
-    event.last4Digits,
-    event.familyMemberEmails,
-    event.status,
-    '', '', '', '', '',             // MatchedMessageId … Notes
-    event.paymentDate      ?? '',
-    event.screenshotFileId ?? '',
-    event.gdriveFilePath   ?? '',
-    event.ocrText          ?? '',
-    event.ocrTimestamp     ?? '',
-  ]);
-  return eventID;
-}
-
 function findWebAppEvent(eventID: string): { event: WebAppEvent; rowIndex: number } | null {
   const sheet = getSheet(SHEET_NAMES.WEBAPP_EVENTS);
   const data = sheet.getDataRange().getValues();
@@ -395,27 +342,6 @@ function getPendingWebAppEvents(): WebAppEvent[] {
   for (let i = 1; i < data.length; i++) {
     const status = String(data[i][WE_COL.STATUS]);
     if (status === 'Pending' || status === 'Matched') {
-      events.push(rowToWebAppEvent(data[i]));
-    }
-  }
-  return events;
-}
-
-// Returns all pending payment-type events for a specific member.
-// Used by the dashboard to determine catch-all gate state.
-function getPendingPaymentEventsForMember(memberID: string): WebAppEvent[] {
-  const PAYMENT_TYPES: Set<string> = new Set([
-    'dues_payment', 'family_switch', 'family_upgrade',
-  ]);
-  const sheet = getSheet(SHEET_NAMES.WEBAPP_EVENTS);
-  const data = sheet.getDataRange().getValues();
-  const events: WebAppEvent[] = [];
-  for (let i = 1; i < data.length; i++) {
-    if (
-      String(data[i][WE_COL.MEMBER_ID]) === memberID &&
-      String(data[i][WE_COL.STATUS]) === 'Pending' &&
-      PAYMENT_TYPES.has(String(data[i][WE_COL.EVENT_TYPE]))
-    ) {
       events.push(rowToWebAppEvent(data[i]));
     }
   }
@@ -508,60 +434,6 @@ function markGmailPaymentProcessed(rowIndex: number, eventID: string): void {
   sheet.getRange(rowIndex, FG_COL.PAYMENT_ID + 1).setValue(eventID);
 }
 
-
-function getPaymentHistoryByMemberID(memberID: string): PaymentHistoryItem[] {
-  const sheet = getSheet(SHEET_NAMES.PAYMENT_HISTORY);
-  if (!sheet) return [];
-
-  const rows = sheet.getDataRange().getValues();
-  const headers = rows[0];
-  const col = (name: string) => headers.indexOf(name);
-
-  return rows.slice(1)
-    .filter(row => row[col('MemberID')] === memberID)
-    .map(row => ({
-      paymentID:     String(row[col('PaymentID')]     || ''),
-      eventID:       String(row[col('EventID')]       || ''),
-      paymentDate:   String(row[col('PaymentDate')]   || ''),
-      amount:        Number(row[col('Amount')]        || 0),
-      paymentIntent: String(row[col('PaymentIntent')] || '') as PaymentHistoryItem['paymentIntent'],
-      paymentMethod: String(row[col('PaymentMethod')] || ''),
-      payerName:     String(row[col('PayerName')]     || ''),
-      periodStart:   String(row[col('PeriodStart')]   || ''),
-      periodEnd:     String(row[col('PeriodEnd')]     || ''),
-      source:        String(row[col('Source')]        || ''),
-      notes:         String(row[col('Notes')]         || ''),
-      memoField:     String(row[col('MemoField')]    || ''),
-    }));
-}
-
-function getWebAppEventsByMemberID(memberID: string): WebAppEventSummary[] {
-  const sheet = getSheet(SHEET_NAMES.WEBAPP_EVENTS);
-  if (!sheet) return [];
-
-  const rows = sheet.getDataRange().getValues();
-  const headers = rows[0];
-  const col = (name: string) => headers.indexOf(name);
-
-  return rows.slice(1)
-    .filter(row => row[col('MemberID')] === memberID)
-    .map(row => ({
-      eventID:          String(row[col('EventID')]          || ''),
-      eventType:        String(row[col('EventType')]        || ''),
-      timestamp:        String(row[col('Timestamp')]        || ''),
-      paymentIntent:    String(row[col('PaymentIntent')]    || ''),
-      amount:           Number(row[col('Amount')]           || 0),
-      paymentMethod:    String(row[col('PaymentMethod')]    || ''),
-      status:           String(row[col('Status')]           || '') as WebAppEventSummary['status'],
-      notes:            String(row[col('Notes')]            || ''),
-      memoField:        String(row[col('MemoField')]       || ''),
-      paymentDate:      String(row[col('PaymentDate')]      || ''),
-      screenshotFileId: String(row[col('ScreenshotFileId')] || ''),
-      gdriveFilePath:   String(row[col('GDriveFilePath')]   || ''),
-      ocrText:          String(row[col('OCRText')]          || ''),
-      ocrTimestamp:     String(row[col('OCRTimestamp')]     || ''),
-    }));
-}
 
 // ── globalThis exports for test environment ──────────────────
 // ---- Outbound-Emails ----
@@ -657,24 +529,17 @@ function buildReminderCountMap(reminderType: string, windowDays: number): Record
 (globalThis as any).deriveStatus                   = deriveStatus;
 (globalThis as any).rowToMember                    = rowToMember;
 (globalThis as any).logMainTableRow                = logMainTableRow;
-(globalThis as any).findMemberByEmail              = findMemberByEmail;
 (globalThis as any).findMemberByID                 = findMemberByID;
 (globalThis as any).findMembersByFamilyID          = findMembersByFamilyID;
-(globalThis as any).getMembersByFamilyID           = getMembersByFamilyID;
 (globalThis as any).generateFamilyID               = generateFamilyID;
 (globalThis as any).generateMasterLogID            = generateMasterLogID;
 (globalThis as any).updateMemberWithLog           = updateMemberWithLog;  // ENFORCED: All updates must log first
-(globalThis as any).appendWebAppEvent              = appendWebAppEvent;
 (globalThis as any).findWebAppEvent                = findWebAppEvent;
 (globalThis as any).getPendingWebAppEvents         = getPendingWebAppEvents;
-(globalThis as any).getPendingPaymentEventsForMember = getPendingPaymentEventsForMember;
 (globalThis as any).updateWebAppEventRow           = updateWebAppEventRow;
 (globalThis as any).appendPaymentRecord            = appendPaymentRecord;
 (globalThis as any).getUnmatchedGmailPayments      = getUnmatchedGmailPayments;
 (globalThis as any).markGmailPaymentProcessed      = markGmailPaymentProcessed;
-(globalThis as any).getPaymentHistoryByMemberID    = getPaymentHistoryByMemberID;
-(globalThis as any).getWebAppEventsByMemberID      = getWebAppEventsByMemberID;
-(globalThis as any).generateEventID             = generateEventID;
 (globalThis as any).generatePaymentID           = generatePaymentID;
 (globalThis as any).generateLogID               = generateLogID;
 (globalThis as any).updateMemberRow             = updateMemberRow;

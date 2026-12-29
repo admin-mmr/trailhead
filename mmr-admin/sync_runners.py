@@ -14,6 +14,7 @@ from typing import Any, Dict
 
 from db import query, execute
 from sync_jobs import update_job
+from gas_webhook_auth import GasUnauthorizedError, raise_if_unauthorized, with_webhook_secret
 
 # Import the generic runner and config from basecamp (source of truth)
 try:
@@ -41,6 +42,10 @@ def _call_gas_webhook(payload: Dict) -> Dict:
 
     Returns:
         Response data or empty dict on error
+
+    Raises:
+        GasUnauthorizedError: the script refused the secret. Not swallowed like
+        other errors: an import would read {} as "no new rows" and report success.
     """
     import requests
     import json
@@ -69,7 +74,7 @@ def _call_gas_webhook(payload: Dict) -> Dict:
                     logger.debug(f"First row types: {[type(v).__name__ for v in payload['rows'][0]] if payload['rows'] else 'empty'}")
                 raise Exception(f"JSON serialization error: {str(te)}")
 
-            resp = requests.post(webhook_url, json=payload, timeout=timeout)
+            resp = requests.post(webhook_url, json=with_webhook_secret(payload), timeout=timeout)
             logger.info(f"GAS webhook response: status={resp.status_code}, body_len={len(resp.text)}")
 
             if resp.status_code != 200:
@@ -79,12 +84,17 @@ def _call_gas_webhook(payload: Dict) -> Dict:
                 raise Exception(f"GAS returned empty body")
 
             body = resp.json()
+            raise_if_unauthorized(body)
             if not body.get('ok'):
                 logger.debug(f"GAS response error: {body}")
                 raise Exception(f"GAS error: {body.get('error', body)}")
 
             logger.info(f"GAS webhook success: {body.get('message', 'ok')}")
             return body.get('data', {})
+
+        except GasUnauthorizedError as e:
+            logger.error(f"GAS webhook refused action={payload.get('action')}: {e}")
+            raise
 
         except requests.exceptions.Timeout as e:
             if attempt < max_retries - 1:

@@ -13,7 +13,7 @@ const EMAIL_LOG_SHEET_ID = '1G0dr2vjW-vMN0UbpxvzdBajmFSQLsiRbLd1A-36xk0I';
 const EMAIL_LOG_SHEET_NAME = 'Current';
 
 // The webapp is the only place new members (and MemberIDs) are created.
-// Injected into the HTML pages by doGet as __WEBAPP_URL__.
+// doGet (ui.ts) points visitors here.
 const WEBAPP_URL = 'https://my.mmrunners.org';
 
 // Sheet names
@@ -133,16 +133,6 @@ const PH_COL = {
   PROCESSED_DATE_UNIX: 17,
 };
 
-// Auth-OTP column indices (0-based)
-const OTP_COL = {
-  EMAIL: 0,
-  OTP_CODE: 1,
-  CREATED_AT: 2,
-  EXPIRES_AT: 3,
-  USED: 4,
-  IP_ADDRESS: 5,
-};
-
 // WebApp-ActivityLog column indices (0-based)
 const LOG_COL = {
   LOG_ID: 0,
@@ -192,13 +182,6 @@ const CFG_COL = {
   KEY: 0,
   VALUE: 1,
   DESCRIPTION: 2,
-};
-
-// Payment Confirmation Events column indices (0-based)
-const PCE_COL = {
-  EVENT_NAME: 0,
-  DESCRIPTION: 1,
-  CONFIRMATION_METHOD: 2,
 };
 
 
@@ -362,36 +345,6 @@ function getConfigValue(key: string): string {
   return getConfigMap()[key] ?? '';
 }
 
-function setConfigValue(key: string, value: string): void {
-  const sheet = getSheet(SHEET_NAMES.CONFIG);
-  const rows = sheet.getDataRange().getValues();
-  for (let i = 1; i < rows.length; i++) {
-    if (String(rows[i][CFG_COL.KEY]).trim() === key) {
-      sheet.getRange(i + 1, CFG_COL.VALUE + 1).setValue(value);
-      return;
-    }
-  }
-  // Key not found — append new row
-  sheet.appendRow([key, value, '']);
-}
-
-function getDistrictsFromConfig(jsonRequest: string): string {
-  const req = JSON.parse(jsonRequest) as ApiRequest<{}>;
-  try {
-    const districtsStr = getConfigValue('Districts') || '';
-    const districts = districtsStr
-      .split(',')
-      .map(d => d.trim())
-      .filter(d => d.length > 0);
-
-    console.log('[config] getDistrictsFromConfig found', districts.length, 'districts');
-    return jsonOk(req.requestId, { districts });
-  } catch (e: any) {
-    console.error('[config] getDistrictsFromConfig error:', String(e));
-    return jsonError(req.requestId, 'INTERNAL_ERROR', String(e));
-  }
-}
-
 // ── globalThis exports for test environment ──────────────────
 // In GAS all functions are globally scoped. In Node.js/Jest each
 // require() runs in its own module scope, so helpers needed by
@@ -399,9 +352,7 @@ function getDistrictsFromConfig(jsonRequest: string): string {
 (globalThis as any).getSheet                 = getSheet;
 (globalThis as any).getConfigMap            = getConfigMap;
 (globalThis as any).getConfigValue          = getConfigValue;
-(globalThis as any).setConfigValue          = setConfigValue;
 (globalThis as any).clearConfigCache        = clearConfigCache;
-(globalThis as any).getDistrictsFromConfig  = getDistrictsFromConfig;
 
 // Export config constants so cross-module calls can resolve them in the test environment
 (globalThis as any).SHEET_NAMES    = SHEET_NAMES;
@@ -411,12 +362,10 @@ function getDistrictsFromConfig(jsonRequest: string): string {
 (globalThis as any).ML_MM_OFFSET   = ML_MM_OFFSET;
 (globalThis as any).WE_COL         = WE_COL;
 (globalThis as any).PH_COL         = PH_COL;
-(globalThis as any).OTP_COL        = OTP_COL;
 (globalThis as any).LOG_COL        = LOG_COL;
 (globalThis as any).OE_COL         = OE_COL;
 (globalThis as any).FG_COL         = FG_COL;
 (globalThis as any).CFG_COL        = CFG_COL;
-(globalThis as any).PCE_COL        = PCE_COL;
 (globalThis as any).MEMBERSHIP_SPREADSHEET_ID = MEMBERSHIP_SPREADSHEET_ID;
 (globalThis as any).GMAIL_SPREADSHEET_ID      = GMAIL_SPREADSHEET_ID;
 (globalThis as any).EMAIL_LOG_SHEET_ID        = EMAIL_LOG_SHEET_ID;

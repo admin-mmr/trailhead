@@ -47,4 +47,14 @@ else
     echo "  ⚠️  GITHUB_TOKEN not set (GitHub workflow triggers will not work)"
 fi
 
+if [ -z "${GAS_WEBHOOK_SECRET:-}" ]; then
+    GAS_WEBHOOK_SECRET=$(security find-generic-password -a "$USER" -s "MMR_GAS_WEBHOOK_SECRET" -w 2>/dev/null || echo "")
+fi
+if [ -n "${GAS_WEBHOOK_SECRET:-}" ]; then
+    export GAS_WEBHOOK_SECRET
+    echo "  ✓ GAS_WEBHOOK_SECRET set"
+else
+    echo "  ⚠️  GAS_WEBHOOK_SECRET not set (Sheets sync and Apps Script email will be rejected)"
+fi
+
 echo "✅ All environment variables loaded!"
