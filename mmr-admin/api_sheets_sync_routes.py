@@ -32,6 +32,7 @@ from sync_runners import (
     sync_export_transaction_meta,
     sync_import_members,
     sync_import_transactions,
+    full_sync_all_operations,
 )
 
 logger = logging.getLogger(__name__)
