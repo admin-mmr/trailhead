@@ -3,14 +3,13 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "build":  "rm -f dist/*.html && tsc && cp frontend/*.html dist/ && cp frontend/i18n.js dist/ && cp appsscript.json dist/",
-    "build:copy": "rm -f dist/*.html && tsc && cp frontend/*.html dist/ && cp frontend/i18n.js dist/ && cp appsscript.json dist/",
+    "build":  "rm -rf dist && tsc && cp appsscript.json dist/",
+    "build:copy": "npm run build",
     "push": "clasp push",
     "deploy": "clasp deploy",
     "build:push": "npm run build:copy && npm run push",
     "test": "jest",
-    "test:watch": "jest --watch",
-    "otp:cleanup": "clasp run cleanupExpiredOtps"
+    "test:watch": "jest --watch"
   },
   "devDependencies": {
     "@google/clasp": "^3.2.0",

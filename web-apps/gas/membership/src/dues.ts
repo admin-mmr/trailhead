@@ -1,71 +1,8 @@
 // ============================================================
-// Membership dues: submit, reconcile, approve, reject
+// Membership dues: reconcile pending events with Gmail payments, approve
 // Depends on: config.ts, sheets.ts, logger.ts
-// Exposed GAS functions: submitDuesPayment, reconcileWebAppWithGmail,
-//                        approveDuesPayment, rejectDuesPayment
-// NOTE: Old names (submitRenewalRequest, approveRenewal, rejectRenewal) are
-//       kept as aliases for backward compatibility with existing callers.
+// Run by a trigger or by hand: reconcileWebAppWithGmail
 // ============================================================
-
-function submitDuesPayment(jsonRequest: string): string {
-  const req = JSON.parse(jsonRequest) as ApiRequest<DuesSubmitPayload>;
-  const { payload } = req;
-  try {
-    console.log('[mmr][submitDuesPayment] memberID:', payload.memberId,
-      '| intent:', payload.paymentIntent, '| amount:', payload.amount);
-
-    const config = getConfigMap();
-    const reviewDays = parseInt(config['PaymentProofReviewDays'] || '7', 10);
-    const now = new Date().toISOString();
-    const expiresAt = new Date(Date.now() + reviewDays * 24 * 60 * 60 * 1000).toISOString();
-
-    auditLog('DUES_SUBMIT', {
-      memberID: payload.memberId,
-      email: payload.email,
-      sessionID: payload.sessionID,
-    });
-
-    const eventID = appendWebAppEvent({
-      eventType:                'dues_payment',
-      timestamp:                now,
-      expiresAt,
-      memberID:                 payload.memberId,
-      email:                    payload.email,
-      paymentIntent:            payload.paymentIntent,
-      amount:                   payload.amount,
-      paymentMethod:            payload.paymentMethod,
-      payerName:                payload.payerName,
-      memoField:                payload.memoField,
-      last4Digits:              payload.last4Digits              ?? '',
-      familyMemberEmails:       payload.familyMemberEmails       ?? '',
-      status:                   'Pending',
-      matchedMessageId:         '',
-      matchedTransactionNumber: '',
-      adminApprover:            '',
-      approvalDate:             '',
-      notes:                    '',
-    });
-
-    auditLog('DUES_SUBMIT', {
-      eventID,
-      memberID: payload.memberId,
-      email: payload.email,
-    });
-
-    return jsonOk(req.requestId, {
-      eventID,
-      message: 'Payment submitted. We will verify and approve within 1–2 business days.',
-    });
-  } catch (e: any) {
-    auditLog('ERROR', { memberID: payload.memberId, email: payload.email, errorMessage: String(e) });
-    return jsonError(req.requestId, 'INTERNAL_ERROR', String(e));
-  }
-}
-
-// Backward-compat alias
-function submitRenewalRequest(jsonRequest: string): string {
-  return submitDuesPayment(jsonRequest);
-}
 
 
 function reconcileWebAppWithGmail(_jsonRequest?: string): string {
@@ -311,11 +248,6 @@ function approveDuesPayment(jsonRequest: string): string {
   }
 }
 
-// Backward-compat alias
-function approveRenewal(jsonRequest: string): string {
-  return approveDuesPayment(jsonRequest);
-}
-
 function baseRecord(event: WebAppEvent, payload: ApproveDuesPayload) {
   return {
     eventID:              event.eventID,
@@ -335,39 +267,5 @@ function baseRecord(event: WebAppEvent, payload: ApproveDuesPayload) {
 }
 
 
-function rejectDuesPayment(jsonRequest: string): string {
-  const req = JSON.parse(jsonRequest) as ApiRequest<RejectDuesPayload>;
-  const { payload } = req;
-  try {
-    console.log('[mmr][rejectDuesPayment] eventID:', payload.eventID, '| admin:', payload.adminEmail);
-    const found = findWebAppEvent(payload.eventID);
-    if (!found) return jsonError(req.requestId, 'NOT_FOUND', 'Event not found.');
-
-    const now = new Date().toISOString();
-    updateWebAppEventRow(found.rowIndex, {
-      STATUS:         'Rejected',
-      ADMIN_APPROVER: payload.adminEmail,
-      APPROVAL_DATE:  now,
-      NOTES:          payload.notes,
-    });
-
-    auditLog('RENEWAL_REJECTED', { eventID: payload.eventID, memberID: found.event.memberID });
-    notifyPaymentRejected(found.event.memberID, payload.notes || 'No reason provided');
-    return jsonOk(req.requestId, { message: 'Payment rejected.' });
-  } catch (e: any) {
-    return jsonError(req.requestId, 'INTERNAL_ERROR', String(e));
-  }
-}
-
-// Backward-compat alias
-function rejectRenewal(jsonRequest: string): string {
-  return rejectDuesPayment(jsonRequest);
-}
-
-(globalThis as any).submitDuesPayment        = submitDuesPayment;
-(globalThis as any).submitRenewalRequest     = submitRenewalRequest;
 (globalThis as any).reconcileWebAppWithGmail = reconcileWebAppWithGmail;
 (globalThis as any).approveDuesPayment       = approveDuesPayment;
-(globalThis as any).approveRenewal           = approveRenewal;
-(globalThis as any).rejectDuesPayment        = rejectDuesPayment;
-(globalThis as any).rejectRenewal            = rejectRenewal;

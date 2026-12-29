@@ -5,7 +5,7 @@
 // Exposed GAS functions:
 //   expirePaymentProofs        — nightly, expire unreviewed proof events
 //   expireInactiveMemberships  — nightly, mark expired members inactive
-//   autoMatchUnmatchedPayments — nightly (within collection window) + manual button
+//   autoMatchUnmatchedPayments — nightly (within collection window) + manual
 //   reviewPaymentHistory       — nightly + manual; repair missing/wrong expiration dates
 // ============================================================
 
@@ -122,7 +122,7 @@ function isWithinCollectionWindow(checkDate?: Date): boolean {
 //
 // Can be triggered:
 //   - Automatically: called from autoReconcile() when within collection window
-//   - Manually: via "Run Auto-Match" button in Admin UI → triggerAutoMatch()
+//   - Manually: run it from the Apps Script editor
 // ============================================================
 function autoMatchUnmatchedPayments(): { matched: number; skipped: number; errors: number } {
   console.log('[mmr][autoMatchUnmatchedPayments] starting');
@@ -679,8 +679,7 @@ function expireInactiveMemberships(): void {
 // It is safe to keep this trigger active year-round.
 //
 // Manual triggers:
-//   - "Run Auto-Match" button in Admin UI → calls triggerAutoMatch() in admin.ts
-//   - Can also call any function directly from the Apps Script editor for testing
+//   - Call any function directly from the Apps Script editor for testing
 
 
 // ============================================================

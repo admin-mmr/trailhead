@@ -1,63 +1,28 @@
 // ============================================================
 // GAS web app entry point and JSON response helpers
-// Depends on: (none — must be loaded first by GAS alphabetically)
+// Depends on: config.ts (WEBAPP_URL)
 // ============================================================
 
-function doGet(e: GoogleAppsScript.Events.DoGet): GoogleAppsScript.HTML.HtmlOutput {
-  try {
-    console.log('mmr:doGet called, parameters =', JSON.stringify(e.parameter));
-    const page = (e && e.parameter && e.parameter['page']) || 'login';
-    console.log('mmr:doGet serving page =', page);
-
-    if (page === 'image') {
-      const fileId = e.parameter['id'];
-      return serveImage(fileId);
-    }
-
-    try {
-      // 'renewal' removed — renewal/upgrade actions handled via dashboard buttons.
-      // 'family' added — family member management page.
-      const allowedPages = [
-        'login', 'dashboard', 'profile', 'family',
-        'newmember', 'payment_proof', 'payment', 'image', 'payment_history',
-      ];
-      const safePage = allowedPages.includes(page) ? page : 'login';
-      const fileName = `page_${safePage}`;
-      console.log(`doGet: serving "${fileName}", page param="${page}"`);
-
-      let scriptUrl = '';
-      try { scriptUrl = ScriptApp.getService().getUrl(); } catch (_) {}
-
-      const urlParamsJson = JSON.stringify(e.parameter || {});
-
-      const raw = HtmlService.createHtmlOutputFromFile(fileName).getContent();
-      const content = raw
-        .replace(/__SCRIPT_URL__/g, scriptUrl)
-        .replace(/__WEBAPP_URL__/g, WEBAPP_URL)
-        .replace(/__URL_PARAMS__/g, urlParamsJson);
-
-      const output = HtmlService.createHtmlOutput(content)
-        .setTitle('Misty Mountain Runners — Membership')
-        .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
-      return output;
-
-    } catch (er: any) {
-      console.error('mmr:doGet ERROR for page =', page, 'error =', String(er));
-      return HtmlService.createHtmlOutput(
-        `<h2 style="color:red;font-family:sans-serif;">Server Error in doGet for ${page}</h2><pre>${String(er)}</pre>`
-      );
-    }
-
-  } catch (err: any) {
-    console.error('doGet error:', String(err));
-    return HtmlService.createHtmlOutput(
-      `<h2 style="color:red;font-family:sans-serif;">Server Error in doGet</h2><pre>${String(err)}</pre>`
-    );
-  }
+/**
+ * The member pages are retired: every GET, whatever its parameters, gets the
+ * same plain-text notice. Keep this on ContentService. HtmlService pages can
+ * call server functions through google.script.run; plain text cannot.
+ */
+function doGet(_e?: GoogleAppsScript.Events.DoGet): GoogleAppsScript.Content.TextOutput {
+  const text = [
+    'Misty Mountain Runners: the member portal has moved.',
+    `Sign in: ${WEBAPP_URL}/login`,
+    `New members, join here: ${WEBAPP_URL}/join`,
+    '',
+    '岚山跑团：会员系统已迁移至新网站。',
+    `会员登录：${WEBAPP_URL}/login`,
+    `新会员注册：${WEBAPP_URL}/join`,
+  ].join('\n');
+  return ContentService.createTextOutput(text).setMimeType(ContentService.MimeType.TEXT);
 }
 
 
-// ---- JSON response helpers (used by all backend modules) ----
+// ---- JSON result helpers (used by dues.ts) ----
 
 function jsonOk<T>(requestId: string, payload: T): string {
   const response: ApiResponseSuccess<T> = { ok: true, requestId, payload };
@@ -69,8 +34,7 @@ function jsonError(requestId: string, errorCode: string, errorMessage: string): 
   return JSON.stringify(response);
 }
 
-(globalThis as any).doGet = doGet;
-
 // ── globalThis exports for test environment ──────────────────
+(globalThis as any).doGet     = doGet;
 (globalThis as any).jsonOk    = jsonOk;
 (globalThis as any).jsonError = jsonError;

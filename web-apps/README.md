@@ -48,10 +48,10 @@ Living product spec: [`mmr-webapp/docs/PRD_v5.md`](mmr-webapp/docs/PRD_v5.md)
 
 ---
 
-### gas/membership — Membership Management GAS
-Google Apps Script running against the Membership Master Google Sheet.
-Includes a scheduled trigger to fetch Gmail payment data (Zelle/Venmo) automatically.
-Remains in production during MySQL migration; will be read-only roster export once migration is complete.
+### gas/membership — Sheet webhook & jobs (GAS)
+Google Apps Script running against the Membership Master Google Sheet. It has no pages: `doPost` is the webhook (Sheet sync
+and email), some functions run from triggers or by hand, and `doGet` answers every visit with a plain-text notice pointing to
+https://my.mmrunners.org/login and `/join`. Keep `doGet` on `ContentService`, never `HtmlService`.
 
 ```bash
 cd web-apps/gas/membership          # From trailhead root
@@ -62,7 +62,7 @@ npm run build:copy && npm run push  # uploads code only — the live app does no
 To go live: Apps Script editor → Deploy → Manage deployments → edit the existing deployment → Version: New version → Deploy.
 Do it for every active deployment (an old one keeps running old code), signed in as the account that owns it.
 "Who has access" must stay **Anyone** (no Google sign-in). `appsscript.json` says `ANYONE`, which means "anyone with a Google
-account", so do not use `clasp deploy` / `clasp update-deployment` here: it could lock out members and the email webhook (`doPost`).
+account", so do not use `clasp deploy` / `clasp update-deployment` here: it could lock out the webhook (`doPost`).
 
 #### Webhook secret (`doPost`)
 
@@ -80,6 +80,8 @@ lacks the right secret, and with no `WEBHOOK_SECRET` set it rejects everything.*
 
 **First rollout**
 
+One deployment (step 4) covers closed signup, the webhook secret and the retired member pages.
+
 1. Create the secret in Keychain (nothing is printed):
    ```bash
    security add-generic-password -U -a "$USER" -s MMR_GAS_WEBHOOK_SECRET -w "$(openssl rand -hex 32)"
@@ -90,9 +92,45 @@ lacks the right secret, and with no `WEBHOOK_SECRET` set it rejects everything.*
    ```bash
    security find-generic-password -s MMR_GAS_WEBHOOK_SECRET -w | tr -d '\n' | pbcopy
    ```
-4. From an up-to-date `main`, push the script and deploy a new version of **every active deployment** (steps above; keep
-   "Anyone"). Archive deployments nobody uses. A deployment left on an old version does not check the secret.
-   Do this before step 5: the old script writes the start of each request, secret included, to its log.
+4. Deploy the script:
+   1. **Check that members who are only in the Sheet can sign in to the webapp.** It looks people up by email in MySQL
+      `members`; "Forgot password" sends nothing to an unknown address and does not say so. Download the Sheet's `Main` tab as
+      CSV to `~/Downloads/main.csv`, then list the rows MySQL does not have (this only reads):
+      ```bash
+      mysql --login-path=mmr -D mmrdb -N -e "SELECT MemberID, IFNULL(Email,'') FROM members" > ~/Downloads/members.tsv
+      ```
+      ```bash
+      python3 - ~/Downloads/main.csv ~/Downloads/members.tsv <<'PY'
+      import csv, sys
+      db = dict((l.rstrip('\n').split('\t') + [''])[:2] for l in open(sys.argv[2], encoding='utf-8'))
+      emails = {e.strip().lower() for e in db.values()}
+      for r in list(csv.reader(open(sys.argv[1], encoding='utf-8-sig')))[1:]:
+          mid, email = r[0].strip(), r[4].strip().lower()
+          if mid not in db: print(mid, 'not in MySQL', email)
+          elif email and email not in emails: print(mid, 'email differs: Sheet', email, '| MySQL', db[mid])
+      PY
+      ```
+      Fix every line it prints before going on:
+      - `not in MySQL`: add them with "Insert Members" in the admin's Sync tab (it only inserts new MemberIDs).
+      - `email differs`: compare the names first. Same person: correct the email in the admin. A different person: the ID was
+        used twice, so leave that MySQL record alone and add the Sheet member as a new member with a new ID.
+
+      Then have one of those members sign in at `/login`, with "Forgot password" if they have no password yet. Delete both files.
+   2. In Apps Script → Triggers, write down which function each trigger runs. The push in 4.4 replaces all the code in the
+      project, and triggers use the new code straight away. A trigger whose function is not in `src/` will fail.
+   3. In Deploy → Manage deployments, find the deployment the webhook uses. Its ID is in this URL (also check `GAS_WEBHOOK_URL`
+      in both Azure apps; if set, it is used instead):
+      ```bash
+      mysql --login-path=mmr -D mmrdb -N -e "SELECT ConfigValue FROM config WHERE ConfigKey='SheetsWebhookUrl'"
+      ```
+      **Never archive that one**: email and sync would stop.
+   4. From an up-to-date `main`, build and push (commands above).
+   5. Update **every active deployment** to a new version (steps above; keep "Anyone"), or archive it if nothing uses it.
+      A deployment left on an old version keeps serving the old pages and does not check the secret.
+   6. Open each remaining deployment URL in a private window, once as it is and once with `?page=login`. Both must show the
+      plain-text notice.
+
+   Do all of this before step 5: the old script writes the start of each request, secret included, to its log.
 5. Give both Azure apps the secret. This restarts them, so not during a sync:
    ```bash
    az webapp config appsettings set --name mmr-nyrr-viewer --resource-group mmr-resources -o none --settings GAS_WEBHOOK_SECRET="$(security find-generic-password -s MMR_GAS_WEBHOOK_SECRET -w)"

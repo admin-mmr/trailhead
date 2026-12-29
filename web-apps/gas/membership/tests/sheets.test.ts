@@ -1,7 +1,7 @@
 // ============================================================
 // sheets.ts — unit tests
 // Covers: deriveStatus, rowToMember, logMainTableRow,
-//         generateFamilyID, findMemberByEmail,
+//         generateFamilyID,
 //         findMemberByID, findMembersByFamilyID, updateMemberRow
 // ============================================================
 
@@ -13,7 +13,6 @@ require('../src/sheets');
 declare function deriveStatus(expiration: string): string;
 declare function rowToMember(row: any[]): any;
 declare function logMainTableRow(memberID: string): void;
-declare function findMemberByEmail(email: string): any;
 declare function findMemberByID(id: string): any;
 declare function generateFamilyID(): string;
 declare function __seedSheet(name: string, rows: any[][]): void;
@@ -160,30 +159,6 @@ describe('logMainTableRow', () => {
 });
 
 // --------------- findMemberByEmail / findMemberByID ---------------
-
-describe('findMemberByEmail', () => {
-  beforeEach(() => {
-    const future = new Date();
-    future.setFullYear(future.getFullYear() + 1);
-    __seedSheet('Main', [
-      new Array(23).fill(''), // header row (simplified)
-      (() => {
-        const r = new Array(23).fill('');
-        r[0] = 'A0001'; r[4] = 'user@example.com'; r[3] = future.toISOString(); return r;
-      })(),
-    ]);
-  });
-
-  it('finds member by email (case-insensitive)', () => {
-    const result = findMemberByEmail('USER@EXAMPLE.COM');
-    expect(result).not.toBeNull();
-    expect(result!.member.memberID).toBe('A0001');
-  });
-
-  it('returns null when email not found', () => {
-    expect(findMemberByEmail('nobody@example.com')).toBeNull();
-  });
-});
 
 describe('findMemberByID', () => {
   beforeEach(() => {
