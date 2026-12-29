@@ -51,6 +51,7 @@ echo '  curl -X POST "${{ secrets.GAS_WEBHOOK_URL }}" \'
 echo '    -H "Content-Type: application/json" \'
 echo '    -d '"'"'{
 echo '      "action": "email_send",
+echo '      "secret": "${{ secrets.GAS_WEBHOOK_SECRET }}",
 echo '      "to": "${{ secrets.NOTIFICATION_EMAIL }}",
 echo '      "subject": "Workflow Notification",
 echo '      "html_content": "<h2>Details</h2>",

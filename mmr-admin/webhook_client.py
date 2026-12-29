@@ -8,6 +8,7 @@ Configuration:
   - GAS_WEBHOOK_URL (GitHub Secrets) — recommended
   - SHEETS_WEBHOOK_URL (env var) — legacy
   - MySQL config table SheetsWebhookUrl — deprecated fallback
+  - GAS_WEBHOOK_SECRET (env var) — shared secret, see gas_webhook_auth.py
 """
 
 import os
@@ -17,6 +18,8 @@ import requests
 import traceback
 from typing import Optional, Dict, Any
 from datetime import datetime
+
+from gas_webhook_auth import with_webhook_secret
 
 logger = logging.getLogger(__name__)
 
@@ -153,7 +156,7 @@ def send_email_webhook(
 
         response = requests.post(
             webhook_url,
-            json=payload,
+            json=with_webhook_secret(payload),  # added here so the logs above never see it
             timeout=30,
         )
 

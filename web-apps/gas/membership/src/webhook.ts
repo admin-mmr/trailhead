@@ -18,7 +18,11 @@
 //   Edit existing → New version → Deploy.
 //   URL goes in MySQL config table (SheetsWebhookUrl).
 //
-// Depends on: config.ts, sheets.ts, types.ts, email_hook.ts
+// Auth: every request must carry the shared secret (webhook_auth.ts).
+// Handlers end in "_" (private in Apps Script), so doPost is the only way in.
+// Keep it on new handlers.
+//
+// Depends on: config.ts, sheets.ts, types.ts, email_hook.ts, webhook_auth.ts
 // ============================================================
 
 /**
@@ -81,61 +85,72 @@ const FIELD_TO_COL: Record<string, number> = {
 
 function doPost(e: GoogleAppsScript.Events.DoPost): GoogleAppsScript.Content.TextOutput {
   console.log('[doPost] request received');
-  console.log('[doPost] postData type:', e?.postData?.type ?? 'MISSING');
-  console.log('[doPost] postData contents:', e?.postData?.contents?.substring(0, 300) ?? 'MISSING');
+  // Never log the body: it carries the shared secret and member data.
   try {
     if (!e?.postData?.contents) {
       console.error('[doPost] Empty or missing postData');
       return jsonResponse({ ok: false, error: 'Empty request body' });
     }
-    const payload = JSON.parse(e.postData.contents);
+    let payload: any;
+    try {
+      payload = JSON.parse(e.postData.contents);
+    } catch {
+      // V8's parse error quotes the body, so it must not be logged or returned.
+      payload = null;
+    }
+    if (!payload || typeof payload !== 'object') {
+      return jsonResponse({ ok: false, error: 'Invalid JSON body' });
+    }
+    if (!isWebhookRequestAllowed_(payload)) {
+      return jsonResponse({ ok: false, error: WEBHOOK_UNAUTHORIZED });
+    }
     const action = payload.action;
     console.log('[doPost] action:', action);
 
     switch (action) {
       // Email sending
       case 'email_send':
-        return handleEmailSend(payload);
+        return handleEmailSend_(payload);
       // Single-row operations
       case 'member_updated':
-        return handleMemberUpdated(payload);
+        return handleMemberUpdated_(payload);
       case 'event_status_updated':
-        return handleEventStatusUpdated(payload);
+        return handleEventStatusUpdated_(payload);
       case 'payment_created':
-        return handlePaymentCreated(payload);
+        return handlePaymentCreated_(payload);
       // Batch sync — GET operations
       case 'get_transactions':
-        return handleGetTransactions(payload);
+        return handleGetTransactions_(payload);
       case 'get_members':
-        return handleGetMembers(payload);
+        return handleGetMembers_(payload);
       case 'get_events':
-        return handleGetEvents(payload);
+        return handleGetEvents_(payload);
       case 'get_payments':
-        return handleGetPayments(payload);
+        return handleGetPayments_(payload);
       // Batch sync — APPEND operations
       case 'append_members':
-        return handleAppendMembers(payload);
+        return handleAppendMembers_(payload);
       case 'append_events':
-        return handleAppendEvents(payload);
+        return handleAppendEvents_(payload);
       case 'append_payments':
-        return handleAppendPayments(payload);
+        return handleAppendPayments_(payload);
       // Batch sync — UPDATE operations
       case 'update_members':
-        return handleUpdateMembers(payload);
+        return handleUpdateMembers_(payload);
       case 'update_events':
-        return handleUpdateEvents(payload);
+        return handleUpdateEvents_(payload);
       case 'update_payments':
-        return handleUpdatePayments(payload);
+        return handleUpdatePayments_(payload);
       case 'update_transaction_meta':
-        return handleUpdateTransactionMeta(payload);
+        return handleUpdateTransactionMeta_(payload);
       // MySQL sync — generic write/read operations
       case 'write_range':
-        return handleWriteRange(payload);
+        return handleWriteRange_(payload);
       case 'read_range':
-        return handleReadRange(payload);
+        return handleReadRange_(payload);
       // Legacy — kept for backward compat during rollout
       case 'payment_approved':
-        return handlePaymentApproved(payload);
+        return handlePaymentApproved_(payload);
       default:
         return jsonResponse({ ok: false, error: `Unknown action: ${action}` });
     }
@@ -151,7 +166,7 @@ function doPost(e: GoogleAppsScript.Events.DoPost): GoogleAppsScript.Content.Tex
 // Syncs any changed fields for a single member from MySQL → Sheets
 // ---------------------------------------------------------------------------
 
-function handleMemberUpdated(payload: any): GoogleAppsScript.Content.TextOutput {
+function handleMemberUpdated_(payload: any): GoogleAppsScript.Content.TextOutput {
   const { memberId, fields, changedBy } = payload;
 
   if (!memberId || !fields) {
@@ -196,7 +211,7 @@ function handleMemberUpdated(payload: any): GoogleAppsScript.Content.TextOutput 
 // Updates a webapp_event row status in the WebApp-Events sheet
 // ---------------------------------------------------------------------------
 
-function handleEventStatusUpdated(payload: any): GoogleAppsScript.Content.TextOutput {
+function handleEventStatusUpdated_(payload: any): GoogleAppsScript.Content.TextOutput {
   const { eventId, status, adminApprover } = payload;
 
   if (!eventId || !status) {
@@ -241,7 +256,7 @@ function handleEventStatusUpdated(payload: any): GoogleAppsScript.Content.TextOu
 // Appends a new row to the Payment-History sheet
 // ---------------------------------------------------------------------------
 
-function handlePaymentCreated(payload: any): GoogleAppsScript.Content.TextOutput {
+function handlePaymentCreated_(payload: any): GoogleAppsScript.Content.TextOutput {
   const { paymentId, eventId, memberId, amount, paymentIntent, periodEnd, source } = payload;
 
   if (!paymentId || !memberId) {
@@ -286,7 +301,7 @@ function handlePaymentCreated(payload: any): GoogleAppsScript.Content.TextOutput
 // Returns array of FetchGmailRow objects
 // ---------------------------------------------------------------------------
 
-function handleGetTransactions(payload: any): GoogleAppsScript.Content.TextOutput {
+function handleGetTransactions_(payload: any): GoogleAppsScript.Content.TextOutput {
   console.log('[webhook] get_transactions: fetching all gmail transactions');
 
   try {
@@ -315,7 +330,7 @@ function handleGetTransactions(payload: any): GoogleAppsScript.Content.TextOutpu
 
 // GET handlers — return all rows from sheet as array of objects
 
-function handleGetMembers(payload: any): GoogleAppsScript.Content.TextOutput {
+function handleGetMembers_(payload: any): GoogleAppsScript.Content.TextOutput {
   console.log('[webhook] get_members: fetching all members');
   try {
     const sheet = getSheet(SHEET_NAMES.MEMBERSHIP_MASTER);
@@ -332,7 +347,7 @@ function handleGetMembers(payload: any): GoogleAppsScript.Content.TextOutput {
   }
 }
 
-function handleGetEvents(payload: any): GoogleAppsScript.Content.TextOutput {
+function handleGetEvents_(payload: any): GoogleAppsScript.Content.TextOutput {
   console.log('[webhook] get_events: fetching all events');
   try {
     const sheet = getSheet(SHEET_NAMES.WEBAPP_EVENTS);
@@ -349,7 +364,7 @@ function handleGetEvents(payload: any): GoogleAppsScript.Content.TextOutput {
   }
 }
 
-function handleGetPayments(payload: any): GoogleAppsScript.Content.TextOutput {
+function handleGetPayments_(payload: any): GoogleAppsScript.Content.TextOutput {
   console.log('[webhook] get_payments: fetching all payments');
   try {
     const sheet = getSheet(SHEET_NAMES.PAYMENT_HISTORY);
@@ -368,7 +383,7 @@ function handleGetPayments(payload: any): GoogleAppsScript.Content.TextOutput {
 
 // APPEND handlers — insert new rows to sheet
 
-function handleAppendMembers(payload: any): GoogleAppsScript.Content.TextOutput {
+function handleAppendMembers_(payload: any): GoogleAppsScript.Content.TextOutput {
   console.log('[webhook] append_members: inserting new members');
   const { rows } = payload;
   if (!Array.isArray(rows)) {
@@ -411,7 +426,7 @@ function handleAppendMembers(payload: any): GoogleAppsScript.Content.TextOutput 
   }
 }
 
-function handleAppendEvents(payload: any): GoogleAppsScript.Content.TextOutput {
+function handleAppendEvents_(payload: any): GoogleAppsScript.Content.TextOutput {
   console.log('[webhook] append_events: inserting new events');
   const { rows } = payload;
   if (!Array.isArray(rows)) {
@@ -431,7 +446,7 @@ function handleAppendEvents(payload: any): GoogleAppsScript.Content.TextOutput {
   }
 }
 
-function handleAppendPayments(payload: any): GoogleAppsScript.Content.TextOutput {
+function handleAppendPayments_(payload: any): GoogleAppsScript.Content.TextOutput {
   console.log('[webhook] append_payments: inserting new payments');
   const { rows } = payload;
   if (!Array.isArray(rows)) {
@@ -453,7 +468,7 @@ function handleAppendPayments(payload: any): GoogleAppsScript.Content.TextOutput
 
 // UPDATE handlers — update existing rows by primary key
 
-function handleUpdateMembers(payload: any): GoogleAppsScript.Content.TextOutput {
+function handleUpdateMembers_(payload: any): GoogleAppsScript.Content.TextOutput {
   console.log('[webhook] update_members: updating members');
   const { rows } = payload;
   if (!Array.isArray(rows)) {
@@ -508,7 +523,7 @@ function handleUpdateMembers(payload: any): GoogleAppsScript.Content.TextOutput 
   }
 }
 
-function handleUpdateEvents(payload: any): GoogleAppsScript.Content.TextOutput {
+function handleUpdateEvents_(payload: any): GoogleAppsScript.Content.TextOutput {
   console.log('[webhook] update_events: updating events');
   const { rows } = payload;
   if (!Array.isArray(rows)) {
@@ -540,7 +555,7 @@ function handleUpdateEvents(payload: any): GoogleAppsScript.Content.TextOutput {
   }
 }
 
-function handleUpdatePayments(payload: any): GoogleAppsScript.Content.TextOutput {
+function handleUpdatePayments_(payload: any): GoogleAppsScript.Content.TextOutput {
   console.log('[webhook] update_payments: updating payments');
   const { rows } = payload;
   if (!Array.isArray(rows)) {
@@ -574,7 +589,7 @@ function handleUpdatePayments(payload: any): GoogleAppsScript.Content.TextOutput
 
 // UPDATE handler — update ONLY Notes & UpdatedAt in gmail_transactions (Active sheet)
 // Matches by TransactionNumber or MessageId, updates only those 2 columns
-function handleUpdateTransactionMeta(payload: any): GoogleAppsScript.Content.TextOutput {
+function handleUpdateTransactionMeta_(payload: any): GoogleAppsScript.Content.TextOutput {
   console.log('[webhook] update_transaction_meta: updating transaction metadata only');
   const { rows } = payload;
   if (!Array.isArray(rows)) {
@@ -830,7 +845,7 @@ function paymentObjectToRow(obj: any): any[] {
 // Delegates to the individual handlers above
 // ---------------------------------------------------------------------------
 
-function handlePaymentApproved(payload: any): GoogleAppsScript.Content.TextOutput {
+function handlePaymentApproved_(payload: any): GoogleAppsScript.Content.TextOutput {
   const results: string[] = [];
 
   // Sync each member
@@ -856,7 +871,7 @@ function handlePaymentApproved(payload: any): GoogleAppsScript.Content.TextOutpu
   // Sync event status
   if (payload.eventId) {
     try {
-      const r = handleEventStatusUpdated({
+      const r = handleEventStatusUpdated_({
         eventId: payload.eventId,
         status: 'approved',
         adminApprover: 'mmr-admin-webhook',
@@ -869,7 +884,7 @@ function handlePaymentApproved(payload: any): GoogleAppsScript.Content.TextOutpu
 
   // Create payment record
   try {
-    const r = handlePaymentCreated({
+    const r = handlePaymentCreated_({
       paymentId: generatePaymentID(),
       eventId: payload.eventId,
       memberId: payload.memberId,
@@ -893,7 +908,7 @@ function handlePaymentApproved(payload: any): GoogleAppsScript.Content.TextOutpu
 // ---------------------------------------------------------------------------
 
 /**
- * handleWriteRange: Write data to a sheet tab (MySQL → Sheets sync).
+ * handleWriteRange_: Write data to a sheet tab (MySQL → Sheets sync).
  *
  * Payload:
  *   {
@@ -909,7 +924,7 @@ function handlePaymentApproved(payload: any): GoogleAppsScript.Content.TextOutpu
  *   - overwrite=false + keyField: UPSERT mode (match by keyField, update existing or append new)
  *   - overwrite=false + no keyField: Backward compat (append-only, may create duplicates)
  */
-function handleWriteRange(payload: any): GoogleAppsScript.Content.TextOutput {
+function handleWriteRange_(payload: any): GoogleAppsScript.Content.TextOutput {
   console.log('[webhook] write_range: target sheet =', payload.sheetName);
   const { sheetName, rows, overwrite, keyField, spreadsheetId } = payload;
 
@@ -1012,7 +1027,7 @@ function handleWriteRange(payload: any): GoogleAppsScript.Content.TextOutput {
 }
 
 /**
- * handleReadRange: Read data from a sheet tab (Sheets → MySQL sync).
+ * handleReadRange_: Read data from a sheet tab (Sheets → MySQL sync).
  *
  * Payload:
  *   {
@@ -1031,7 +1046,7 @@ function handleWriteRange(payload: any): GoogleAppsScript.Content.TextOutput {
  *     ]
  *   }
  */
-function handleReadRange(payload: any): GoogleAppsScript.Content.TextOutput {
+function handleReadRange_(payload: any): GoogleAppsScript.Content.TextOutput {
   console.log('[webhook] read_range: source sheet =', payload.sheetName);
   const { sheetName, columns, existingIds, keyField, spreadsheetId } = payload;
 
@@ -1108,3 +1123,7 @@ function jsonResponse(data: any): GoogleAppsScript.Content.TextOutput {
     .createTextOutput(JSON.stringify(data))
     .setMimeType(ContentService.MimeType.JSON);
 }
+
+// ── globalThis exports for test environment ──────────────────
+(globalThis as any).doPost       = doPost;
+(globalThis as any).jsonResponse = jsonResponse;

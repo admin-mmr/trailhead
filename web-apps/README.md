@@ -64,6 +64,64 @@ Do it for every active deployment (an old one keeps running old code), signed in
 "Who has access" must stay **Anyone** (no Google sign-in). `appsscript.json` says `ANYONE`, which means "anyone with a Google
 account", so do not use `clasp deploy` / `clasp update-deployment` here: it could lock out members and the email webhook (`doPost`).
 
+#### Webhook secret (`doPost`)
+
+Every webhook request needs the shared secret in its JSON body. The script checks it in `src/webhook_auth.ts`.
+
+| Where | Name |
+|---|---|
+| Apps Script → Project Settings → Script Properties | `WEBHOOK_SECRET` |
+| Same place, only during rollout or rollback | `WEBHOOK_SECRET_MODE` = `report` (log bad requests, let them through) |
+| Azure App Service `mmr-nyrr-viewer` and Static Web App `mmr-webapp` | `GAS_WEBHOOK_SECRET` |
+| Local macOS Keychain | `MMR_GAS_WEBHOOK_SECRET` |
+
+Never put it in the repo, the Sheet or the MySQL `config` table. **Without `report` mode the script rejects any request that
+lacks the right secret, and with no `WEBHOOK_SECRET` set it rejects everything.** So the order below matters.
+
+**First rollout**
+
+1. Create the secret in Keychain (nothing is printed):
+   ```bash
+   security add-generic-password -U -a "$USER" -s MMR_GAS_WEBHOOK_SECRET -w "$(openssl rand -hex 32)"
+   ```
+2. Merge the code. The two Azure apps deploy themselves; with no setting yet, they behave as before.
+3. Copy the secret, then in the Apps Script editor add **both** Script Properties: `WEBHOOK_SECRET` (paste) and
+   `WEBHOOK_SECRET_MODE` = `report`. Do this before step 4.
+   ```bash
+   security find-generic-password -s MMR_GAS_WEBHOOK_SECRET -w | tr -d '\n' | pbcopy
+   ```
+4. From an up-to-date `main`, push the script and deploy a new version of **every active deployment** (steps above; keep
+   "Anyone"). Archive deployments nobody uses. A deployment left on an old version does not check the secret.
+   Do this before step 5: the old script writes the start of each request, secret included, to its log.
+5. Give both Azure apps the secret. This restarts them, so not during a sync:
+   ```bash
+   az webapp config appsettings set --name mmr-nyrr-viewer --resource-group mmr-resources -o none --settings GAS_WEBHOOK_SECRET="$(security find-generic-password -s MMR_GAS_WEBHOOK_SECRET -w)"
+   ```
+   ```bash
+   az staticwebapp appsettings set --name mmr-webapp --resource-group mmr-resources -o none --setting-names GAS_WEBHOOK_SECRET="$(security find-generic-password -s MMR_GAS_WEBHOOK_SECRET -w)"
+   ```
+   Both of these must print `64`:
+   ```bash
+   az webapp config appsettings list --name mmr-nyrr-viewer --resource-group mmr-resources --query "[?name=='GAS_WEBHOOK_SECRET'].value | [0] | length(@)"
+   ```
+   ```bash
+   az staticwebapp appsettings list --name mmr-webapp --resource-group mmr-resources --query "length(properties.GAS_WEBHOOK_SECRET)"
+   ```
+6. Run a Full Sync in the admin and send yourself one webapp email (a password reset). In Apps Script → Executions, the
+   `doPost` logs should show `[webhook-auth] OK` for `write_range`, `read_range`, `update_transaction_meta` and `email_send`.
+   `WOULD REJECT` means a caller is missing the secret; fix it before going on. Otherwise do step 7 the same day: the repo is
+   public, so keep the time between merging and enforcing short. (If Executions shows no log lines for `doPost`, rely on step 7 and its rollback.)
+7. Enforce: delete `WEBHOOK_SECRET_MODE`. No deploy is needed. Straight away, repeat the Full Sync and the email. Check the
+   per-operation results: the final "Full Sync Complete" message appears even if one operation failed.
+   Then check each deployment URL refuses a request with no secret. The answer must be `{"ok":false,"error":"unauthorized"}`;
+   `Unknown action` means that deployment is not checking:
+   ```bash
+   curl -sL -H 'Content-Type: application/json' -d '{"action":"auth_check"}' "$DEPLOYMENT_URL"
+   ```
+
+**Rollback:** set `WEBHOOK_SECRET_MODE` = `report`. It works at once, with no deploy.
+**Changing the secret:** set `report`, change it in Keychain, Script Properties and both Azure apps, repeat step 6, delete the mode.
+
 ---
 
 ### gas/nyrr — NYRR Data Sync GAS

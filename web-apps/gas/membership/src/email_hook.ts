@@ -6,6 +6,7 @@
 // Payload:
 //   {
 //     action: "email_send",
+//     secret: "...",   // checked and removed in doPost (webhook_auth.ts)
 //     to: "user@example.com",
 //     subject: "Your subject",
 //     html_content: "HTML body",
@@ -49,7 +50,7 @@ interface EmailLogEntry {
 /**
  * Handle email_send action — send email via Gmail + log to Email Log sheet
  */
-function handleEmailSend(payload: EmailSendPayload): GoogleAppsScript.Content.TextOutput {
+function handleEmailSend_(payload: EmailSendPayload): GoogleAppsScript.Content.TextOutput {
   const emailId = generateEmailID();
   const now = new Date().toISOString();
 
@@ -105,7 +106,7 @@ function handleEmailSend(payload: EmailSendPayload): GoogleAppsScript.Content.Te
       Notes: JSON.stringify(payload.metadata || {}),
     };
 
-    logEmailToSheet(logEntry);
+    logEmailToSheet_(logEntry);
 
     return jsonResponse({
       ok: true,
@@ -132,7 +133,7 @@ function handleEmailSend(payload: EmailSendPayload): GoogleAppsScript.Content.Te
       Notes: JSON.stringify(payload.metadata || {}),
     };
 
-    logEmailToSheet(logEntry);
+    logEmailToSheet_(logEntry);
 
     return jsonResponse({
       ok: false,
@@ -146,7 +147,7 @@ function handleEmailSend(payload: EmailSendPayload): GoogleAppsScript.Content.Te
 /**
  * Log email to the Email Log sheet
  */
-function logEmailToSheet(entry: EmailLogEntry): void {
+function logEmailToSheet_(entry: EmailLogEntry): void {
   try {
     const spreadsheet = SpreadsheetApp.openById(CONFIG.EMAIL_LOG_SHEET_ID);
     const sheet = spreadsheet.getSheetByName(CONFIG.EMAIL_LOG_SHEET_NAME);
@@ -263,3 +264,6 @@ function stripHtmlTags(html: string): string {
 
   return text;
 }
+
+// ── globalThis exports for test environment ──────────────────
+(globalThis as any).handleEmailSend_ = handleEmailSend_;
