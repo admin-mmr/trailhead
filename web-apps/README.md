@@ -56,8 +56,13 @@ Remains in production during MySQL migration; will be read-only roster export on
 ```bash
 cd web-apps/gas/membership          # From trailhead root
 npm install
-npm run build:copy && npm run push  # deploy to Google Apps Script
+npm run build:copy && npm run push  # uploads code only — the live app does not change yet
 ```
+
+To go live: Apps Script editor → Deploy → Manage deployments → edit the existing deployment → Version: New version → Deploy.
+Do it for every active deployment (an old one keeps running old code), signed in as the account that owns it.
+"Who has access" must stay **Anyone** (no Google sign-in). `appsscript.json` says `ANYONE`, which means "anyone with a Google
+account", so do not use `clasp deploy` / `clasp update-deployment` here: it could lock out members and the email webhook (`doPost`).
 
 ---
 

@@ -75,54 +75,28 @@ function updateMemberProfile(jsonRequest: string): string {
   }
 }
 
-// Called by the new-member registration page after form submission.
+// Signup is CLOSED here: this app picked MemberIDs from the Sheet without checking
+// MySQL, so the same ID could go to two people. New members join on the webapp.
+// Kept as an endpoint because pages opened before the change still call it; they
+// show errorMessage as plain text, so it carries both languages and the URL.
 function createNewMember(jsonRequest: string): string {
-  const req = JSON.parse(jsonRequest) as ApiRequest<{
-    email: string;
-    firstName: string;
-    lastName: string;
-    phoneNumber?: string;
-    district?: string;
-    sessionID?: string;
-  }>;
+  const req = JSON.parse(jsonRequest) as ApiRequest<{ email?: string; sessionID?: string }>;
   const { payload } = req;
   try {
-    const email = payload.email.trim().toLowerCase();
-    console.log('[mmr][createNewMember] called for email:', email);
+    const email = (payload.email || '').trim().toLowerCase();
 
-    // Guard: don't create a duplicate
-    const existing = findMemberByEmail(email);
+    const existing = email ? findMemberByEmail(email) : null;
     if (existing) {
-      console.log('[mmr][createNewMember] member already exists:', existing.member.memberID);
       return jsonOk(req.requestId, { member: existing.member, alreadyExisted: true });
     }
 
-    const memberID = generateMemberID();
-    const now = new Date().toISOString();
-    const currentYear = String(new Date().getFullYear());
+    console.log('[mmr][createNewMember] signup closed, sending to webapp:', email);
+    auditLog('SIGNUP_REDIRECTED', { email, sessionID: payload.sessionID });
 
-    const sheet = getSheet(SHEET_NAMES.MEMBERSHIP_MASTER);
-    const newRow: any[] = new Array(23).fill('');
-    newRow[MM_COL.MEMBER_ID] = memberID;
-    newRow[MM_COL.STATUS] = 'inactive';
-    newRow[MM_COL.CREATED] = now;
-    newRow[MM_COL.EMAIL] = email;
-    newRow[MM_COL.FIRST_NAME] = payload.firstName.trim();
-    newRow[MM_COL.LAST_NAME] = (payload.lastName || '').trim();
-    newRow[MM_COL.TYPE] = 'Individual';
-    newRow[MM_COL.PHONE_NUMBER] = (payload.phoneNumber || '').trim();
-    newRow[MM_COL.DISTRICT] = (payload.district || '').trim();
-    newRow[MM_COL.JOIN_YEAR] = currentYear;
-    newRow[MM_COL.LAST_UPDATED] = now;
-    newRow[MM_COL.LAST_LOGIN] = now;
-    sheet.appendRow(newRow);
-
-    console.log('[mmr][createNewMember] created member ID:', memberID, 'for:', email);
-    auditLog('MEMBER_CREATED', { memberID, email, sessionID: payload.sessionID });
-
-    const created = findMemberByEmail(email);
-    if (!created) throw new Error('Failed to retrieve newly created member record.');
-    return jsonOk(req.requestId, { member: created.member });
+    const joinUrl = `${WEBAPP_URL}/join`;
+    return jsonError(req.requestId, 'SIGNUP_MOVED',
+      `New member signup has moved. Please join at ${joinUrl} — nothing was saved here. ` +
+      `新会员注册已迁移，请前往 ${joinUrl} 注册。此页面未保存任何信息。`);
   } catch (e: any) {
     console.error('[mmr][createNewMember] error:', String(e));
     return jsonError(req.requestId, 'INTERNAL_ERROR', String(e));

@@ -3,273 +3,31 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Misty Mountain Runners — New Member Registration</title>
+  <title>Misty Mountain Runners — Join</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f5; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
-    .card { background: #fff; border-radius: 12px; box-shadow: 0 2px 16px rgba(0,0,0,0.10); padding: 40px 36px; width: 100%; max-width: 460px; }
-    .logo { text-align: center; margin-bottom: 8px; font-size: 32px; }
-    h1 { text-align: center; font-size: 20px; color: #1a1a1a; margin-bottom: 4px; }
-    .notice { background: #fff8e1; border: 1px solid #ffe082; border-radius: 8px; padding: 12px 16px; font-size: 14px; color: #5d4037; margin: 20px 0; }
-    .notice .email-highlight { font-weight: 700; color: #1a1a1a; }
-    .field { margin-bottom: 16px; }
-    label { display: block; font-size: 13px; font-weight: 600; color: #555; margin-bottom: 6px; }
-    .required { color: #c62828; }
-    input[type=text], input[type=tel] { width: 100%; padding: 10px 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 15px; }
-    input[readonly] { background: #f5f5f5; color: #888; cursor: default; }
-    input:focus { outline: none; border-color: #2d7d46; box-shadow: 0 0 0 2px rgba(45,125,70,0.15); }
-    .btn { display: block; width: 100%; padding: 12px; border-radius: 8px; border: none; font-size: 15px; font-weight: 600; cursor: pointer; text-align: center; }
-    .btn-primary { background: #2d7d46; color: #fff; margin-top: 8px; }
-    .btn-primary:hover { background: #235f36; }
-    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
-    .btn-link { background: none; border: none; color: #2d7d46; cursor: pointer; font-size: 13px; margin-top: 12px; text-decoration: underline; }
-    .msg { font-size: 14px; padding: 10px 12px; border-radius: 8px; margin-bottom: 16px; display: none; }
-    .msg.error { background: #fdecea; color: #c62828; display: block; }
-    .success-view { display: none; text-align: center; padding: 20px 0; }
-    .success-icon { font-size: 52px; margin-bottom: 16px; }
-    .member-id-badge { display: inline-block; background: #e8f5e9; color: #1b5e20; font-size: 28px; font-weight: 800; letter-spacing: 2px; padding: 12px 28px; border-radius: 10px; margin: 12px 0 20px; border: 2px solid #a5d6a7; }
-    .success-view p { color: #555; font-size: 15px; line-height: 1.6; margin-bottom: 20px; }
-    .language-selector { padding: 5px 9px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.12); color: #fff; font-size: 13px; cursor: pointer; }
-    .language-selector:hover { background: rgba(255,255,255,0.22); }
+    .card { background: #fff; border-radius: 12px; box-shadow: 0 2px 16px rgba(0,0,0,0.10); padding: 40px 36px; width: 100%; max-width: 460px; text-align: center; }
+    .logo { margin-bottom: 8px; font-size: 32px; }
+    h1 { font-size: 20px; color: #1a1a1a; margin-bottom: 16px; line-height: 1.5; }
+    p { color: #555; font-size: 15px; line-height: 1.6; margin-bottom: 14px; }
+    .btn { display: block; width: 100%; padding: 12px; border-radius: 8px; font-size: 15px; font-weight: 600; text-decoration: none; background: #2d7d46; color: #fff; margin: 8px 0 16px; }
+    .btn:hover { background: #235f36; }
+    .link { color: #2d7d46; font-size: 13px; }
   </style>
 </head>
 <body>
 
+<!-- Signup is closed in this app; new members join on the webapp. Both languages
+     are always shown so nobody has to find a language switch first. -->
 <div class="card">
   <div class="logo">🏃</div>
-  <div style="display:flex;align-items:center;gap:16px;"><h1 id="appTitle" data-i18n="appTitle">🏃 Misty Mountain Runners</h1>
-    <select id="languageSelector" class="language-selector"><option value="en">EN</option><option value="zh">中文</option></select></div>
-
-  <!-- Registration form -->
-  <div id="formView">
-    <div class="notice">
-      <span data-i18n="notRecognized">We don't recognize</span> <span class="email-highlight" id="emailDisplay">this email</span>. <span data-i18n="completeForm">If this is your correct email and you're signing up, please complete the form below.</span>
-    </div>
-
-    <div id="msg" class="msg"></div>
-
-    <div class="field">
-      <label data-i18n="emailVerified">Email (verified)</label>
-      <input type="text" id="emailField" readonly />
-    </div>
-    <div class="field">
-      <label data-i18n="firstName">First Name <span class="required">*</span></label>
-      <input type="text" id="firstName" data-i18n-placeholder="firstNamePlaceholder" placeholder="Your first name" />
-    </div>
-    <div class="field">
-      <label data-i18n="lastName">Last Name <span class="required">*</span></label>
-      <input type="text" id="lastName" data-i18n-placeholder="lastNamePlaceholder" placeholder="Your last name" />
-    </div>
-    <div class="field">
-      <label data-i18n="phoneNumber">Phone Number</label>
-      <input type="tel" id="phoneNumber" data-i18n-placeholder="phonePlaceholder" placeholder="e.g. 917-555-1234" />
-    </div>
-    <div class="field">
-      <label data-i18n="district">District</label>
-      <input type="text" id="district" data-i18n-placeholder="districtPlaceholder" placeholder="e.g. Queens, Brooklyn" />
-    </div>
-
-    <button class="btn btn-primary" id="submitBtn" onclick="submitRegistration()" data-i18n="registerBtn">Register →</button>
-    <button class="btn-link" onclick="goToLogin()" data-i18n="notYourEmail">← Not your email? Sign in again</button>
-  </div>
-
-  <!-- Success view -->
-  <div id="successView" class="success-view">
-    <div class="success-icon">🎉</div>
-    <h2 style="font-size:20px;color:#1a1a1a;margin-bottom:8px;" data-i18n="welcome">Welcome to Misty Mountain Runners!</h2>
-    <p data-i18n="registrationComplete">Your registration is complete. Your member ID is:</p>
-    <div class="member-id-badge" id="memberIdBadge">—</div>
-    <p data-i18n="nextSetup">Next, set up your membership by submitting your annual fee.</p>
-    <button class="btn btn-primary" id="toRenewalBtn" onclick="onGoToRenewal()" data-i18n="setupMembership">Set Up Membership →</button>
-  </div>
+  <h1>New member signup has moved<br/>新会员注册已迁移</h1>
+  <p>Please join on our new website. Nothing has been saved here, so you will fill in your details there.</p>
+  <p>请前往我们的新网站注册。此页面未保存任何信息，请在新网站填写您的资料。</p>
+  <a class="btn" href="__WEBAPP_URL__/join" target="_top">Join Misty Mountain Runners · 加入岚山跑团 →</a>
+  <a class="link" href="__SCRIPT_URL__?page=login" target="_top">← Already a member? Sign in · 已是会员？请登录</a>
 </div>
 
-<script>
-  // ── i18n ─────────────────────────────────────────────────
-  var TRANSLATIONS = {
-    "en": {
-        "appTitle": "🏃 Misty Mountain Runners",
-        "notRecognized": "We don't recognize",
-        "completeForm": "If this is your correct email and you're signing up, please complete the form below.",
-        "emailVerified": "Email (verified)",
-        "firstName": "First Name",
-        "lastName": "Last Name",
-        "phoneNumber": "Phone Number",
-        "district": "District",
-        "registerBtn": "Register →",
-        "notYourEmail": "← Not your email? Sign in again",
-        "welcome": "Welcome to Misty Mountain Runners!",
-        "registrationComplete": "Your registration is complete. Your member ID is:",
-        "nextSetup": "Next, set up your membership by submitting your annual fee.",
-        "setupMembership": "Set Up Membership →",
-        "firstNamePlaceholder": "Your first name",
-        "lastNamePlaceholder": "Your last name",
-        "phonePlaceholder": "e.g. 917-555-1234",
-        "districtPlaceholder": "e.g. Queens, Brooklyn"
-    },
-    "zh": {
-        "appTitle": "🏃 岚山跑团",
-        "notRecognized": "我们无法识别",
-        "completeForm": "如果这是您正确的电子邮件且您正在注册，请完成下面的表单。",
-        "emailVerified": "电子邮件（已验证）",
-        "firstName": "名字",
-        "lastName": "姓氏",
-        "phoneNumber": "电话号码",
-        "district": "地区",
-        "registerBtn": "注册 →",
-        "notYourEmail": "← 不是您的电子邮件？重新登录",
-        "welcome": "欢迎加入岚山跑团！",
-        "registrationComplete": "您的注册已完成。您的会员编号是：",
-        "nextSetup": "接下来，通过提交年费来设置您的会员资格。",
-        "setupMembership": "设置会员资格 →",
-        "firstNamePlaceholder": "您的名字",
-        "lastNamePlaceholder": "您的姓氏",
-        "phonePlaceholder": "例如 917-555-1234",
-        "districtPlaceholder": "例如 Queens, Brooklyn"
-    }
-};
-
-  function applyTranslations(lang) {
-    var t = TRANSLATIONS[lang] || TRANSLATIONS['en'];
-    var titleEl = document.getElementById('appTitle');
-    if (titleEl && t.appTitle) titleEl.textContent = t.appTitle;
-    var els = document.querySelectorAll('[data-i18n]');
-    for (var i = 0; i < els.length; i++) {
-      var k = els[i].getAttribute('data-i18n');
-      if (t[k] !== undefined) els[i].textContent = t[k];
-    }
-    var pls = document.querySelectorAll('[data-i18n-placeholder]');
-    for (var j = 0; j < pls.length; j++) {
-      var k2 = pls[j].getAttribute('data-i18n-placeholder');
-      if (t[k2] !== undefined) pls[j].placeholder = t[k2];
-    }
-  }
-
-  function getCurrentLanguage() {
-    var stored = localStorage.getItem('portal_lang');
-    if (stored && ['en','zh'].indexOf(stored) !== -1) return stored;
-    var lang = (navigator.language || 'en').toLowerCase();
-    return lang.startsWith('zh') ? 'zh' : 'en';
-  }
-
-  function setLanguage(lang) {
-    if (['en','zh'].indexOf(lang) !== -1) {
-      localStorage.setItem('portal_lang', lang);
-      var sel = document.getElementById('languageSelector');
-      if (sel) sel.value = lang;
-      applyTranslations(lang);
-    }
-  }
-
-  function initLanguageSelector() {
-    var lang = getCurrentLanguage();
-    var sel = document.getElementById('languageSelector');
-    if (sel) {
-      sel.value = lang;
-      sel.addEventListener('change', function(e) { setLanguage(e.target.value); });
-    }
-    applyTranslations(lang);
-  }
-  document.addEventListener('DOMContentLoaded', initLanguageSelector);
-
-  console.log('[MMR][newmember] page script started, location:', window.location.href);
-  var appBaseUrl = '__SCRIPT_URL__';
-
-  // Navigate top frame (GAS iframe requires target="_top")
-  function navigateToPage(page) {
-    var url = appBaseUrl + '?page=' + page;
-    console.log('[MMR] navigateToPage:', url);
-    var a = document.createElement('a');
-    a.href = url;
-    a.target = '_top';
-    a.style.display = 'none';
-    document.body.appendChild(a);
-    a.click();
-  }
-  console.log('[MMR][newmember] appBaseUrl:', appBaseUrl);
-
-  document.addEventListener('click', function(e) {
-    var a = e.target.closest('a[href]');
-    if (a) { var h = a.getAttribute('href'); if (h && h.charAt(0) === '?') { a.href = appBaseUrl + h; a.target = '_top'; } }
-  });
-
-  function callApi(fn, payload) {
-    console.log('[MMR][newmember] callApi:', fn, JSON.stringify(payload));
-    return new Promise((resolve, reject) => {
-      const req = { requestId: Math.random().toString(36).slice(2), payload };
-      google.script.run
-        .withSuccessHandler(r => {
-          const res = JSON.parse(r);
-          console.log('[MMR][newmember]', fn, 'success:', JSON.stringify(res.payload || res));
-          if (res.ok) resolve(res.payload);
-          else reject(new Error(res.errorMessage));
-        })
-        .withFailureHandler(err => {
-          console.error('[MMR][newmember]', fn, 'failure:', err);
-          reject(err);
-        })
-        [fn](JSON.stringify(req));
-    });
-  }
-
-  function showMsg(text) {
-    const el = document.getElementById('msg');
-    el.textContent = text;
-    el.className = 'msg error';
-  }
-
-  function goToLogin() {
-    console.log('[MMR][newmember] navigating to login');
-    navigateToPage('login');
-  }
-
-  function onGoToRenewal() {
-    console.log('[MMR][newmember] navigating to renewal');
-    navigateToPage('dashboard');
-  }
-
-  function submitRegistration() {
-    const email = document.getElementById('emailField').value.trim();
-    const firstName = document.getElementById('firstName').value.trim();
-    const lastName = document.getElementById('lastName').value.trim();
-    const phoneNumber = document.getElementById('phoneNumber').value.trim();
-    const district = document.getElementById('district').value.trim();
-
-    if (!firstName) return showMsg('First name is required.');
-    if (!lastName) return showMsg('Last name is required.');
-
-    console.log('[MMR][newmember] submitting registration for:', email, firstName, lastName);
-    const btn = document.getElementById('submitBtn');
-    btn.disabled = true;
-    btn.textContent = 'Registering…';
-
-    callApi('createNewMember', { email, firstName, lastName, phoneNumber, district })
-      .then(data => {
-        console.log('[MMR][newmember] member created:', data.member && data.member.memberID);
-        sessionStorage.setItem('member', JSON.stringify(data.member));
-        document.getElementById('memberIdBadge').textContent = data.member.memberID;
-        document.getElementById('formView').style.display = 'none';
-        document.getElementById('successView').style.display = 'block';
-      })
-      .catch(err => {
-        console.error('[MMR][newmember] registration error:', err.message);
-        showMsg(err.message || 'Registration failed. Please try again.');
-        btn.disabled = false;
-        btn.textContent = 'Register →';
-      });
-  }
-
-  // Populate email from sessionStorage
-  const pendingEmail = sessionStorage.getItem('pending_email') || '';
-  console.log('[MMR][newmember] pending_email from sessionStorage:', pendingEmail);
-  if (!pendingEmail) {
-    // No pending email — redirect to login
-    console.log('[MMR][newmember] no pending_email, redirecting to login');
-    navigateToPage('login');
-  } else {
-    document.getElementById('emailDisplay').textContent = pendingEmail;
-    document.getElementById('emailField').value = pendingEmail;
-  }
-</script>
 </body>
 </html>
